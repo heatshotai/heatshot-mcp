@@ -2,9 +2,13 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "ai.heatshot/mcp",
   "title": "Heatshot",
-  "description": "Predictive eye-tracking heatmaps, visit simulation, and UX attention MCP server for coding agents.",
+  "description": "AI UX testing, attention heatmaps & design benchmarking via MCP and API.",
   "version": "1.1.0",
   "websiteUrl": "https://heatshot.ai",
+  "repository": {
+    "url": "https://github.com/heatshotai/heatshot-mcp",
+    "source": "github"
+  },
   "icons": [
     {
       "src": "https://heatshot.ai/icons/icon-512.png",

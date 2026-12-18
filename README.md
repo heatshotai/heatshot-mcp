@@ -1,10 +1,13 @@
 # Heatshot MCP Server & CLI
 
-Open-source [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server (`@heatshotai/mcp`) and cross-agent CLI (`@heatshotai/cli`) for [Heatshot](https://heatshot.ai) — visual attention analysis, full-page visit simulation, real recorded-visit replays, and variant comparison for AI coding agents.
+[![Heatshot MCP server on Glama](https://glama.ai/mcp/servers/heatshotai/heatshot-mcp/badge)](https://glama.ai/mcp/servers/heatshotai/heatshot-mcp)
+
+Open-source [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server (`@heatshotai/mcp`) and cross-agent CLI (`@heatshotai/cli`) for [Heatshot](https://heatshot.ai) — AI UX testing, attention heatmaps & design benchmarking via MCP and API (simulated desktop and mobile user visits, attention heatmaps, benchmarks across 614,000+ scored designs, real recorded-visit replays, and A/B variant comparisons).
 
 - **Documentation:** [heatshot.ai/docs/mcp/overview](https://heatshot.ai/docs/mcp/overview) · [MCP Quickstart](https://heatshot.ai/docs/quickstart/mcp)
 - **Hosted Streamable HTTP MCP endpoint:** `https://api.heatshot.ai/mcp`
 - **Official MCP Registry:** `ai.heatshot/mcp` ([registry.modelcontextprotocol.io](https://registry.modelcontextprotocol.io))
+- **Glama MCP Directory:** [glama.ai/mcp/servers/heatshotai/heatshot-mcp](https://glama.ai/mcp/servers/heatshotai/heatshot-mcp)
 - **Portable `design-loop` workflow skill (`agentskills.io`):**
   ```bash
   npx skills add heatshotai/heatshot-docs --skill design-loop
