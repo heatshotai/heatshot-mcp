@@ -1,5 +1,5 @@
 /**
- * `@heatshot/cli capture-local` subcommand plugin (E-031 S-225).
+ * `@heatshotai/cli capture-local` subcommand plugin (E-031 S-225).
  *
  * Implements E-030's frozen `CliCommand` plugin contract (`mcp/src/commands/types.ts` + `registry.ts`)
  * with zero static dependency on E-030 files so this module compiles and runs standalone before

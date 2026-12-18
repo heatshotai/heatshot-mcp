@@ -1,5 +1,5 @@
 /**
- * `@heatshot/cli simulate`: direct non-interactive REST CLI command calling
+ * `@heatshotai/cli simulate`: direct non-interactive REST CLI command calling
  * `POST /v1/simulate/visit` with optional `--wait` polling of `GET /v1/jobs/{id}?answer=text`.
  */
 

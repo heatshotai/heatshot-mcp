@@ -1,5 +1,5 @@
 /**
- * Frozen `@heatshot/cli` subcommand plugin contract (E-030 S-223, shared with E-031 `capture-local`).
+ * Frozen `@heatshotai/cli` subcommand plugin contract (E-030 S-223, shared with E-031 `capture-local`).
  * Keep these exported interfaces backward-compatible: sibling epics implement `CliCommand` against them.
  */
 

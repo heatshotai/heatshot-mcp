@@ -1,4 +1,4 @@
-// Unit and integration tests for `@heatshot/cli` subcommand framework, auth-store, init, login,
+// Unit and integration tests for `@heatshotai/cli` subcommand framework, auth-store, init, login,
 // doctor, analyze, simulate, credits, TOML fail-closed engine, and lazy capture-local plugin contract (E-030 S-223).
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -213,7 +213,7 @@ test('F4: TOML updater preserves valid TOML, converts stdio blocks cleanly, and 
   assert.equal(literal.next, '[mcp_servers.heatshot]\nurl = "https://api.heatshot.ai/mcp"\n');
 
   // Existing stdio [mcp_servers.heatshot] strips command/args cleanly
-  const stdio = '[mcp_servers.heatshot]\ncommand = "npx"\nargs = ["-y", "@heatshot/mcp"]\n';
+  const stdio = '[mcp_servers.heatshot]\ncommand = "npx"\nargs = ["-y", "@heatshotai/mcp"]\n';
   const converted = upsertHeatshotToml(stdio, 'https://api.heatshot.ai/mcp');
   assert.equal(converted.changed, true);
   assert.ok(converted.next.includes('url = "https://api.heatshot.ai/mcp"'));

@@ -1,5 +1,5 @@
 /**
- * `@heatshot/cli login`: OAuth 2.1 PKCE (S256) loopback flow (with RFC 7591 Dynamic Client Registration
+ * `@heatshotai/cli login`: OAuth 2.1 PKCE (S256) loopback flow (with RFC 7591 Dynamic Client Registration
  * when `--client-id` is not explicitly supplied) with automatic RFC 8628 Device Authorization Grant fallback
  * for headless/SSH/CI/non-TTY environments or browser launch failure.
  * Stores credentials atomically (mode 0600) and NEVER prints raw tokens or device codes (HI-148).

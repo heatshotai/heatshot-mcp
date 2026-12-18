@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Unified `@heatshot/cli` + `heatshot-mcp` entrypoint.
+ * Unified `@heatshotai/cli` + `heatshot-mcp` entrypoint.
  *
  * Backward-compatible MCP server invocation:
  * - `heatshot-mcp [--variant v1|v2]` serves stdio (with HEATSHOT_API_KEY);
@@ -37,11 +37,11 @@ function loadPackageInfo(): { name: string; version: string } {
     const raw = fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8');
     const parsed = JSON.parse(raw) as { name?: string; version?: string };
     return {
-      name: typeof parsed.name === 'string' ? parsed.name : '@heatshot/mcp',
+      name: typeof parsed.name === 'string' ? parsed.name : '@heatshotai/mcp',
       version: typeof parsed.version === 'string' ? parsed.version : '0.1.0',
     };
   } catch {
-    return { name: '@heatshot/mcp', version: '0.1.0' };
+    return { name: '@heatshotai/mcp', version: '0.1.0' };
   }
 }
 

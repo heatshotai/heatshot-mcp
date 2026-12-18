@@ -1,5 +1,5 @@
 /**
- * `@heatshot/cli analyze`: direct non-interactive REST CLI command calling
+ * `@heatshotai/cli analyze`: direct non-interactive REST CLI command calling
  * `POST /v1/analyze-url` (for live web pages) or `POST /v1/analyze` (for images / uploads / local files).
  */
 

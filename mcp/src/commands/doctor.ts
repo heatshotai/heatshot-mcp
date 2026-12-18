@@ -1,5 +1,5 @@
 /**
- * `@heatshot/cli doctor`: checks API reachability (`/v1/health`), credential validity (`/v1/whoami`),
+ * `@heatshotai/cli doctor`: checks API reachability (`/v1/health`), credential validity (`/v1/whoami`),
  * account credits (`/v1/credits`), and local Chrome/Playwright readiness without leaking secrets.
  */
 

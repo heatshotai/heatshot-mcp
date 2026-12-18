@@ -1,7 +1,7 @@
 {
-  "name": "@heatshot/cli",
+  "name": "@heatshotai/cli",
   "version": "0.1.0",
-  "private": true,
+  "private": false,
   "description": "Cross-agent CLI for Heatshot: non-interactive MCP setup (init), headless OAuth/device login, doctor, analyze, simulate, and credits.",
   "homepage": "https://heatshot.ai/docs/mcp/overview",
   "repository": {
@@ -39,6 +39,6 @@
     "node": ">=22.0.0"
   },
   "dependencies": {
-    "@heatshot/mcp": "0.1.0"
+    "@heatshotai/mcp": "0.1.0"
   }
 }

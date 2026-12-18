@@ -1,6 +1,6 @@
 # Third-party notices
 
-`@heatshot/cli` depends on `@heatshot/mcp`, parts of which are adapted from the reference MCP server (version 3.40.0): `src/runtime.ts` (its `src/mcp/runtime.ts`), `scripts/agent-metadata-policy.mjs`, and `tests/agent-metadata-policy.test.mjs`. That software is under the MIT License:
+`@heatshotai/cli` depends on `@heatshotai/mcp`, parts of which are adapted from the reference MCP server (version 3.40.0): `src/runtime.ts` (its `src/mcp/runtime.ts`), `scripts/agent-metadata-policy.mjs`, and `tests/agent-metadata-policy.test.mjs`. That software is under the MIT License:
 
     MIT License
 

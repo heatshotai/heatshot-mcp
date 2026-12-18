@@ -1,6 +1,6 @@
 # Heatshot MCP Server & CLI
 
-Open-source [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server (`@heatshot/mcp`) and cross-agent CLI (`@heatshot/cli`) for [Heatshot](https://heatshot.ai) — visual attention analysis, full-page visit simulation, real recorded-visit replays, and variant comparison for AI coding agents.
+Open-source [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server (`@heatshotai/mcp`) and cross-agent CLI (`@heatshotai/cli`) for [Heatshot](https://heatshot.ai) — visual attention analysis, full-page visit simulation, real recorded-visit replays, and variant comparison for AI coding agents.
 
 - **Documentation:** [heatshot.ai/docs/mcp/overview](https://heatshot.ai/docs/mcp/overview) · [MCP Quickstart](https://heatshot.ai/docs/quickstart/mcp)
 - **Hosted Streamable HTTP MCP endpoint:** `https://api.heatshot.ai/mcp`
@@ -10,9 +10,15 @@ Open-source [Model Context Protocol (MCP)](https://modelcontextprotocol.io) serv
   npx skills add heatshotai/heatshot-docs --skill design-loop
   ```
 
-## Connect to the hosted MCP server
+## Quick start
 
-The fastest way to use Heatshot is connecting your coding agent directly to the hosted Streamable HTTP endpoint (`https://api.heatshot.ai/mcp`, OAuth 2.1 + PKCE or `HEATSHOT_API_KEY` Bearer token):
+Configure Heatshot MCP across Claude Code, OpenAI Codex, Cursor, Meta Muse Code, xAI Grok Build, and Devin Desktop in one command:
+
+```bash
+npx @heatshotai/cli init --yes
+```
+
+Or connect directly to the hosted Streamable HTTP endpoint (`https://api.heatshot.ai/mcp`, OAuth 2.1 + PKCE or `HEATSHOT_API_KEY` Bearer token):
 
 ```bash
 # Claude Code
@@ -21,18 +27,19 @@ claude mcp add --transport http heatshot https://api.heatshot.ai/mcp
 # OpenAI Codex
 codex mcp add heatshot --url https://api.heatshot.ai/mcp
 codex mcp login heatshot
+
+# Run the MCP server over stdio via npm
+HEATSHOT_API_KEY="$HEATSHOT_API_KEY" npx @heatshotai/mcp
 ```
 
-See [heatshot.ai/docs/quickstart/mcp](https://heatshot.ai/docs/quickstart/mcp) for Cursor, Meta Muse Code, xAI Grok Build, Devin Desktop, Claude, ChatGPT, and VS Code setup.
+See [heatshot.ai/docs/quickstart/mcp](https://heatshot.ai/docs/quickstart/mcp) for full client setup instructions.
 
 ## Packages in this repository
 
 | Package | Path | Description |
 | --- | --- | --- |
-| `@heatshot/mcp` | [`mcp/`](./mcp) | Thin TypeScript MCP server (stdio & stateless Streamable HTTP over `https://api.heatshot.ai`) with 18 tool schemas, local pre-send argument validation, and workflow prompts. |
-| `@heatshot/cli` | [`cli/`](./cli) | Cross-agent CLI (`init`, `login`, `doctor`, `analyze`, `simulate`, `credits`, `capture-local`) with `--yes`, `--dry-run`, and `--json` support. |
-
-> **npm release note:** Both packages are staged for public npm publication (`npx @heatshot/mcp` and `npx @heatshot/cli`). Until published to npm, connect to `https://api.heatshot.ai/mcp` directly or build from this repository below.
+| `@heatshotai/mcp` | [`mcp/`](./mcp) | Thin TypeScript MCP server (stdio & stateless Streamable HTTP over `https://api.heatshot.ai`) with 18 tool schemas, local pre-send argument validation, and workflow prompts. |
+| `@heatshotai/cli` | [`cli/`](./cli) | Cross-agent CLI (`init`, `login`, `doctor`, `analyze`, `simulate`, `credits`, `capture-local`) with `--yes`, `--dry-run`, and `--json` support. |
 
 ## Self-host or run from source
 

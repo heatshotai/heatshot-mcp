@@ -1,5 +1,5 @@
 /**
- * Built-in `@heatshot/cli` command registration and barrel exports.
+ * Built-in `@heatshotai/cli` command registration and barrel exports.
  */
 
 import { analyzeCommand } from './analyze.js';

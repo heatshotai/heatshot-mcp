@@ -1,5 +1,5 @@
 /**
- * `@heatshot/cli init`: non-interactive cross-agent MCP configuration installer.
+ * `@heatshotai/cli init`: non-interactive cross-agent MCP configuration installer.
  * Detects and atomically updates (temp file + rename, `.bak` backup on modification, symlink-preserving)
  * all 6 clients:
  *   1. claude  — ~/.claude.json (`mcpServers.heatshot = { type: "http", url }`)

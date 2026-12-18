@@ -1,7 +1,7 @@
 {
   "name": "heatshot-mcp-workspace",
   "private": true,
-  "description": "Open-source MCP server (@heatshot/mcp) and CLI (@heatshot/cli) for Heatshot.",
+  "description": "Open-source MCP server (@heatshotai/mcp) and CLI (@heatshotai/cli) for Heatshot.",
   "homepage": "https://heatshot.ai/docs/mcp/overview",
   "repository": {
     "type": "git",
@@ -16,8 +16,8 @@
     "node": ">=22.0.0"
   },
   "scripts": {
-    "build": "pnpm --filter @heatshot/mcp build",
-    "typecheck": "pnpm --filter @heatshot/mcp exec tsc --noEmit",
-    "test": "pnpm --filter @heatshot/mcp test && node cli/bin/heatshot.js --version && CI=true node cli/bin/heatshot.js init --dry-run --json > /dev/null"
+    "build": "pnpm --filter @heatshotai/mcp build",
+    "typecheck": "pnpm --filter @heatshotai/mcp exec tsc --noEmit",
+    "test": "pnpm --filter @heatshotai/mcp test && node cli/bin/heatshot.js --version && CI=true node cli/bin/heatshot.js init --dry-run --json > /dev/null"
   }
 }

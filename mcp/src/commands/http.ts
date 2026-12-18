@@ -1,5 +1,5 @@
 /**
- * Lightweight stdlib HTTP helper for `@heatshot/cli` REST commands.
+ * Lightweight stdlib HTTP helper for `@heatshotai/cli` REST commands.
  * Uses Node 22+ `fetch` with timeouts and HI-148 secret redaction on every error.
  */
 

@@ -1,5 +1,5 @@
 /**
- * Atomic credential storage (mode 0600) and HI-148 secret redaction for `@heatshot/cli`.
+ * Atomic credential storage (mode 0600) and HI-148 secret redaction for `@heatshotai/cli`.
  * Never prints or leaks raw `hsk_` keys, Bearer tokens, OAuth access/refresh tokens,
  * device codes, PKCE verifiers, or claim tokens to stdout, stderr, or JSON output.
  */

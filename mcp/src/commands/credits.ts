@@ -1,5 +1,5 @@
 /**
- * `@heatshot/cli credits`: fetches current account credits via `GET /v1/credits`
+ * `@heatshotai/cli credits`: fetches current account credits via `GET /v1/credits`
  * with zero secret leakage.
  */
 

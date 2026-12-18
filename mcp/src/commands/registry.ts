@@ -1,5 +1,5 @@
 /**
- * Subcommand registry for `@heatshot/cli` (frozen plugin contract with E-031).
+ * Subcommand registry for `@heatshotai/cli` (frozen plugin contract with E-031).
  * Supports static registration and a lazy dynamic import hook for `./capture-local.js`
  * (owned exclusively by E-031 S-225).
  */

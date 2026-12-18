@@ -1,4 +1,4 @@
-# `@heatshot/cli` — Heatshot CLI
+# `@heatshotai/cli` — Heatshot CLI
 
 Non-interactive cross-agent CLI for [Heatshot](https://heatshot.ai) visual attention analysis and visit simulation.
 
@@ -11,20 +11,20 @@ Non-interactive cross-agent CLI for [Heatshot](https://heatshot.ai) visual atten
 
 ```bash
 # Configure Heatshot MCP across Claude Code, Codex, Cursor, Meta Muse Code, xAI Grok Build, and Devin Desktop
-npx @heatshot/cli init --dry-run --json
-npx @heatshot/cli init --yes
+npx @heatshotai/cli init --dry-run --json
+npx @heatshotai/cli init --yes
 
 # Authenticate via OAuth PKCE or headless RFC 8628 Device Authorization Grant
-npx @heatshot/cli login
-npx @heatshot/cli login --device
+npx @heatshotai/cli login
+npx @heatshotai/cli login --device
 
 # Inspect API reachability, credentials, credits, and browser readiness
-npx @heatshot/cli doctor --json
+npx @heatshotai/cli doctor --json
 
 # Run analyses and simulated visits directly from a terminal or CI shell
-npx @heatshot/cli analyze --url https://heatshot.ai --json
-npx @heatshot/cli simulate --url https://heatshot.ai --wait --json
-npx @heatshot/cli credits --json
+npx @heatshotai/cli analyze --url https://heatshot.ai --json
+npx @heatshotai/cli simulate --url https://heatshot.ai --wait --json
+npx @heatshotai/cli credits --json
 ```
 
 All commands support `--yes`, `--dry-run`, and `--json`, and operate without blocking on TTY prompts when `CI=true` or in non-interactive shells.
