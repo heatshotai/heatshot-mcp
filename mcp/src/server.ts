@@ -19,7 +19,7 @@ import { namesChatGpt } from './client.js';
 import { senderHeaders } from './sender.js';
 import listing from './listing.json' with { type: 'json' };
 import { type McpPrompt, loadPrompts } from './prompts.js';
-import { createNodeHttpServer, type Logger, McpRuntime, type Tool, withCorsHeaders } from './runtime.js';
+import { createNodeHttpServer, type Logger, McpRuntime, type Tool, UserError, withCorsHeaders } from './runtime.js';
 import { createCalls } from './tools.js';
 import { isVisitCall, visitRefusal } from './tools_visit_compare.js';
 import { refusal } from './validate.js';
@@ -274,6 +274,8 @@ export function createHeatshotMcpServer(options: ServerOptions = {}): McpRuntime
     instructions: resolved.instructions,
     aliases: rawListing.aliases ?? {},
     onRefused: (tool, code, args, session, client) => {
+      // Unauthenticated stdio introspection makes zero outbound network calls.
+      if (session?.kind === 'unauthenticated_stdio') return;
       // into the API's refused-call log: names and JSON types only; never waits, never fails the answer
       const headers: Record<string, string> = { 'content-type': 'application/json' };
       if (session?.authorization) headers.authorization = session.authorization;
@@ -289,6 +291,11 @@ export function createHeatshotMcpServer(options: ServerOptions = {}): McpRuntime
     prompts: options.prompts ?? loadPrompts(),
     authenticate: async (request) => {
       const authorization = request ? (request.headers.get('authorization') ?? undefined) : options.authorization;
+      // Stdio without HEATSHOT_API_KEY: allow credential-free MCP introspection (initialize, tools/list, prompts/list)
+      // with zero outbound network calls; enforce missing-key refusal lazily inside tools/call.
+      if (!request && !authorization) {
+        return { authorization: undefined, kind: 'unauthenticated_stdio', resourcePath: '/mcp' };
+      }
       const client = request?.headers.get('user-agent') ?? undefined;
       // Read signed internal MPP execution headers STRICTLY from the module-private WeakMap
       // (never trusting any client-supplied x-heatshot-mpp-exec* HTTP header!).
@@ -352,6 +359,11 @@ export function createHeatshotMcpServer(options: ServerOptions = {}): McpRuntime
       ...(rawListing.chatgpt_annotations?.[def.name] ? { chatgptAnnotations: rawListing.chatgpt_annotations[def.name] } : {}),
       ...(Object.keys(meta).length ? { _meta: meta } : {}),
       execute: async (args, { session, client }) => {
+        if (session?.kind === 'unauthenticated_stdio') {
+          throw new UserError(
+            'HEATSHOT_API_KEY is not set: create an API key at https://heatshot.ai/account and set HEATSHOT_API_KEY in your environment, or connect to the hosted Streamable HTTP endpoint https://api.heatshot.ai/mcp with OAuth 2.1.',
+          );
+        }
         try {
           return await call(args, new ApiClient(apiUrl, session?.authorization, resolveForwardedClient(client.version, session?.client),
             def.name, args, session?.forwardedFor, lightUrl, variant, session?.resourcePath ?? '/mcp', session?.mppHeaders));

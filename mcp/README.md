@@ -39,7 +39,7 @@ npx @heatshotai/mcp --http --port 8787
 | Environment variable | Purpose | Default |
 | --- | --- | --- |
 | `HEATSHOT_API_URL` | Heatshot HTTP API base URL | `https://api.heatshot.ai` |
-| `HEATSHOT_API_KEY` | API key for stdio mode (sent as `Authorization: Bearer ...`) | Required in stdio mode |
+| `HEATSHOT_API_KEY` | API key for stdio mode (sent as `Authorization: Bearer ...`) | Required for stdio tool calls (introspection works without a key) |
 | `HEATSHOT_STANDALONE` / `HEATSHOT_SELF_HOSTED` | Set to `1` when self-hosting `createHeatshotMcpServer` / `createHeatshotMcpRouter` on serverless platforms without internal deployment bindings (automatically enabled by the CLI) | Off |
 | `HEATSHOT_ACCOUNTS` / `HEATSHOT_FEEDBACK_REFUND` | Set both to `1` to include the conditional feedback-refund disclosure on `send_feedback` | Off |
 

@@ -3,7 +3,7 @@
  * Unified `@heatshotai/cli` + `heatshot-mcp` entrypoint.
  *
  * Backward-compatible MCP server invocation:
- * - `heatshot-mcp [--variant v1|v2]` serves stdio (with HEATSHOT_API_KEY);
+ * - `heatshot-mcp [--variant v1|v2]` serves stdio (introspection works with zero credentials; HEATSHOT_API_KEY required on tool calls);
  * - `heatshot-mcp --http [--port N] [--host H] [--variant v1|v2]` serves stateless Streamable HTTP;
  * - `heatshot serve|mcp [...]` invokes the same MCP server entrypoint.
  *
@@ -140,10 +140,12 @@ async function startMcpServer(serverArgs: readonly string[], env: NodeJS.Process
     return;
   }
   const key = env.HEATSHOT_API_KEY?.trim();
-  if (!key) {
-    throw new Error('HEATSHOT_API_KEY is not set: create an API key on your account page and put it in the environment');
-  }
-  await createHeatshotMcpServer({ authorization: `Bearer ${key}`, variant, standalone: true, env }).startStdio();
+  await createHeatshotMcpServer({
+    ...(key ? { authorization: `Bearer ${key}` } : {}),
+    variant,
+    standalone: true,
+    env,
+  }).startStdio();
 }
 
 function isLeadingServerFlag(arg: string): boolean {

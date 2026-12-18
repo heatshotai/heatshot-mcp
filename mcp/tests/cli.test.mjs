@@ -1,7 +1,7 @@
 // Unit and integration tests for `@heatshotai/cli` subcommand framework, auth-store, init, login,
 // doctor, analyze, simulate, credits, TOML fail-closed engine, and lazy capture-local plugin contract (E-030 S-223).
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -285,4 +285,96 @@ test('registry resolves registered commands, returns structured fallback for uni
   const helpJson = JSON.parse(execFileSync(process.execPath, [cliJs, '--help', '--json'], { encoding: 'utf8' }));
   assert.equal(helpJson.ok, true);
   assert.ok(helpJson.data.commands.some((c) => c.name === 'capture-local'));
+});
+
+test('stdio MCP server allows credential-free introspection and refuses tools/call lazily with clear HEATSHOT_API_KEY error', async () => {
+  const cliJs = fileURLToPath(new URL('../dist/cli.js', import.meta.url));
+  const child = spawn(process.execPath, [cliJs], {
+    env: {
+      PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
+      // Point API URL at an unreachable port to prove introspection & lazy missing-key refusal make zero network calls.
+      HEATSHOT_API_URL: 'http://127.0.0.1:1',
+    },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+
+  const responses = new Map();
+  let stdoutBuf = '';
+  let stderrBuf = '';
+  const waiters = new Map();
+
+  child.stdout.on('data', (chunk) => {
+    stdoutBuf += chunk.toString('utf8');
+    let nl;
+    while ((nl = stdoutBuf.indexOf('\n')) !== -1) {
+      const line = stdoutBuf.slice(0, nl).trim();
+      stdoutBuf = stdoutBuf.slice(nl + 1);
+      if (!line) continue;
+      const msg = JSON.parse(line);
+      if (msg.id !== undefined) {
+        responses.set(msg.id, msg);
+        const resolve = waiters.get(msg.id);
+        if (resolve) {
+          waiters.delete(msg.id);
+          resolve(msg);
+        }
+      }
+    }
+  });
+  child.stderr.on('data', (chunk) => {
+    stderrBuf += chunk.toString('utf8');
+  });
+
+  const sendAndRead = (id, method, params = {}) =>
+    new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        waiters.delete(id);
+        reject(new Error(`Timed out waiting for stdio response id=${id} (${method}); stderr=${stderrBuf}`));
+      }, 5_000);
+      waiters.set(id, (msg) => {
+        clearTimeout(timer);
+        resolve(msg);
+      });
+      child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
+    });
+
+  try {
+    const init = await sendAndRead(1, 'initialize', {
+      protocolVersion: '2025-11-25',
+      capabilities: {},
+      clientInfo: { name: 'glama-inspector', version: '1.0.0' },
+    });
+    assert.equal(init.error, undefined, `initialize failed: ${JSON.stringify(init)}`);
+    assert.equal(init.result.protocolVersion, '2025-11-25');
+    assert.ok(init.result.capabilities.tools);
+    assert.ok(init.result.capabilities.prompts);
+
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`);
+
+    const tools = await sendAndRead(2, 'tools/list');
+    assert.equal(tools.error, undefined);
+    assert.equal(tools.result.tools.length, 18);
+    assert.ok(tools.result.tools.some((t) => t.name === 'simulate_visit'));
+    assert.ok(tools.result.tools.some((t) => t.name === 'analyze_url'));
+    assert.ok(tools.result.tools.some((t) => t.name === 'get_credits'));
+
+    const prompts = await sendAndRead(3, 'prompts/list');
+    assert.equal(prompts.error, undefined);
+    assert.ok(prompts.result.prompts.some((p) => p.name === 'design-loop'));
+
+    const callNoKey = await sendAndRead(4, 'tools/call', { name: 'get_credits', arguments: {} });
+    assert.equal(callNoKey.error, undefined);
+    assert.equal(callNoKey.result.isError, true);
+    assert.match(callNoKey.result.content[0].text, /HEATSHOT_API_KEY is not set/);
+    assert.match(callNoKey.result.content[0].text, /https:\/\/heatshot\.ai\/account/);
+
+    const badArgs = await sendAndRead(5, 'tools/call', { name: 'analyze_url', arguments: {} });
+    assert.equal(badArgs.error, undefined);
+    assert.equal(badArgs.result.isError, true);
+    assert.equal(stderrBuf, '');
+  } finally {
+    child.stdin.end();
+    child.kill('SIGTERM');
+    await new Promise((resolve) => child.once('exit', resolve));
+  }
 });
