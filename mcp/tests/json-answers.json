@@ -1,0 +1,223 @@
+[
+ {
+  "text": "{\"analysis_id\":\"an_1\",\"share\":12.0,\"p_seen_1s\":0.5,\"label\":\"Café – Über uns 🚀\",\"boxes\":[[0.0,0.1,1.0,0.25]],\"count\":3,\"none\":null}"
+ },
+ {
+  "tool": "get_findings",
+  "arguments": {
+   "analysis_id": "an_1"
+  },
+  "text": "{\"analysis_id\":\"an_1\",\"count\":2,\"by_category\":{\"attention\":[{\"code\":\"FOCUS_SCATTERED\",\"severity\":\"medium\",\"screen\":\"image\",\"examples\":{\"analysis_id\":\"an_1\",\"finding\":\"FOCUS_SCATTERED\"}}],\"contrast\":[{\"code\":\"LOW_CONTRAST_TEXT\",\"severity\":\"low\",\"screen\":\"image\"}]},\"by_element\":{},\"note\":\"Café – Über uns 🚀\",\"share\":12.0}",
+  "structured": {
+   "analysis_id": "an_1",
+   "count": 2,
+   "by_category": {
+    "attention": [
+     {
+      "code": "FOCUS_SCATTERED",
+      "severity": "medium",
+      "screen": "image",
+      "examples": {
+       "analysis_id": "an_1",
+       "finding": "FOCUS_SCATTERED"
+      }
+     }
+    ],
+    "contrast": [
+     {
+      "code": "LOW_CONTRAST_TEXT",
+      "severity": "low",
+      "screen": "image"
+     }
+    ]
+   },
+   "by_element": {},
+   "note": "Café – Über uns 🚀",
+   "share": 12.0,
+   "next_calls": [
+    {
+     "name": "get_inspiration",
+     "arguments": {
+      "analysis_id": "an_1",
+      "finding": "FOCUS_SCATTERED"
+     },
+     "why": "real examples of the same kind of screen that do better on the first finding listed, with the numbers behind each (each finding's `examples` is that call for it)."
+    },
+    {
+     "name": "get_analysis",
+     "arguments": {
+      "analysis_id": "an_1"
+     },
+     "why": "every number of the screen the findings are about."
+    }
+   ]
+  }
+ },
+ {
+  "tool": "get_job",
+  "arguments": {
+   "job_id": "job_1"
+  },
+  "text": "{\"job_id\":\"job_1\",\"status\":\"done\",\"counts\":{\"queued\":0,\"done\":2,\"error\":0},\"items\":[{\"index\":0,\"status\":\"error\",\"error\":\"bad_url\"},{\"index\":1,\"status\":\"done\",\"result\":{\"analysis_id\":\"an_7\",\"focus\":41.0}}]}",
+  "structured": {
+   "job_id": "job_1",
+   "status": "done",
+   "counts": {
+    "queued": 0,
+    "done": 2,
+    "error": 0
+   },
+   "items": [
+    {
+     "index": 0,
+     "status": "error",
+     "error": "bad_url"
+    },
+    {
+     "index": 1,
+     "status": "done",
+     "result": {
+      "analysis_id": "an_7",
+      "focus": 41.0
+     }
+    }
+   ],
+   "next_calls": [
+    {
+     "name": "get_findings",
+     "arguments": {
+      "analysis_id": "an_7"
+     },
+     "why": "the findings of the first finished item; each item's analysis_id works the same way."
+    }
+   ]
+  }
+ },
+ {
+  "tool": "get_job",
+  "arguments": {
+   "job_id": "job_2"
+  },
+  "text": "{\"job_id\":\"job_2\",\"status\":\"running\",\"items\":[]}",
+  "structured": {
+   "job_id": "job_2",
+   "status": "running",
+   "items": [],
+   "next_calls": [
+    {
+     "name": "get_job",
+     "arguments": {
+      "job_id": "job_2"
+     },
+     "why": "the batch is still running: its status again in a little while."
+    }
+   ]
+  }
+ },
+ {
+  "tool": "open_upload",
+  "arguments": {
+   "file_path": "./hero.png"
+  },
+  "text": "{\"upload_id\":\"upl_1\",\"command\":\"curl -T ./hero.png '<link>'\",\"next_tool_call\":{\"name\":\"analyze_image\",\"arguments\":{\"upload_id\":\"upl_1\"}}}",
+  "structured": {
+   "upload_id": "upl_1",
+   "command": "curl -T ./hero.png '<link>'",
+   "next_tool_call": {
+    "name": "analyze_image",
+    "arguments": {
+     "upload_id": "upl_1"
+    }
+   },
+   "next_calls": [
+    {
+     "name": "analyze_image",
+     "arguments": {
+      "upload_id": "upl_1"
+     },
+     "why": "once the command has sent the file: its attention analysis (the call next_tool_call names)."
+    },
+    {
+     "name": "list_elements",
+     "arguments": {
+      "upload_id": "upl_1"
+     },
+     "why": "once the command has sent the file: the elements found on it, each with an id to name it in priorities."
+    }
+   ]
+  }
+ },
+ {
+  "tool": "list_elements",
+  "arguments": {
+   "image_url": "https://x/a.png"
+  },
+  "text": "{\"count\":1,\"items\":[{\"id\":\"e1\"}],\"text\":\"e1 button\"}",
+  "structured": {
+   "count": 1,
+   "items": [
+    {
+     "id": "e1"
+    }
+   ],
+   "text": "e1 button",
+   "next_calls": [
+    {
+     "name": "analyze_image",
+     "arguments": {
+      "image_url": "https://x/a.png",
+      "priorities": [
+       {
+        "id": "<the most important element's id>"
+       },
+       {
+        "id": "<the next element's id>"
+       }
+      ]
+     },
+     "why": "the design analysed with the elements that matter named by their ids from this list, each with a verdict."
+    }
+   ]
+  }
+ },
+ {
+  "tool": "get_inspiration",
+  "arguments": {
+   "kind": "none",
+   "n": 5
+  },
+  "text": "{\"examples\":[],\"images_expire_in_s\":3600,\"note\":\"café\"}",
+  "structured": {
+   "examples": [],
+   "images_expire_in_s": 3600,
+   "note": "café",
+   "next_calls": [
+    {
+     "name": "analyze_image",
+     "arguments": {
+      "upload_id": "<the upload_id of the screen being built>"
+     },
+     "why": "the screen being built, measured so it can be read against the examples' numbers."
+    }
+   ]
+  }
+ },
+ {
+  "tool": "get_credits",
+  "arguments": {},
+  "text": "{\"text\":\"not metered\",\"metered\":false}",
+  "structured": {
+   "text": "not metered",
+   "metered": false,
+   "next_calls": [
+    {
+     "name": "analyze_url",
+     "arguments": {
+      "url": "<the page's public address>"
+     },
+     "why": "an attention analysis of a live page, where the task goes on."
+    }
+   ]
+  }
+ }
+]

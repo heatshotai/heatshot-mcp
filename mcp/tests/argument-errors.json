@@ -1,0 +1,550 @@
+[
+ {
+  "tool": "analyze_image",
+  "arguments": {
+   "image_url": 3,
+   "type": "web",
+   "targetText": "Buy"
+  },
+  "text": "bad_arguments: analyze_image: image_url must be string; targetText is not an argument of this tool; type is not an argument of this tool.\nFix: analyze_image {\"content_type\": \"web\", \"target_text\": \"Buy\"} (image_url left out (wrong value); type is content_type; targetText is target_text)\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_image",
+  "arguments": {
+   "image_url": "https://x/a.png",
+   "priorities": [
+    {
+     "label": "hero headline",
+     "boxx": [
+      0,
+      0,
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  "text": "bad_arguments: analyze_image: priorities.0.boxx is not an argument of this tool.\nFix: analyze_image {\"image_url\": \"https://x/a.png\"} (priorities left out (wrong value))\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_image",
+  "arguments": {
+   "image_url": "https://x/a.png",
+   "renders": [
+    "overlay"
+   ]
+  },
+  "text": "bad_arguments: analyze_image: renders must be string.\nFix: analyze_image {\"image_url\": \"https://x/a.png\"} (renders left out (wrong value))\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_url",
+  "arguments": {},
+  "text": "bad_arguments: analyze_url: url is required.\nFix: analyze_url {\"url\": \"<url>\"}\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_url",
+  "arguments": {
+   "page": "https://example.com",
+   "screens": "2"
+  },
+  "text": "bad_arguments: analyze_url: page is not an argument of this tool; screens is not an argument of this tool; url is required.\nFix: analyze_url {\"url\": \"https://example.com\", \"max_screens\": \"2\"} (page is url; screens is max_screens)\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_url",
+  "arguments": {
+   "url": "https://example.com",
+   "max_screens": "3",
+   "viewports": "desktop"
+  },
+  "text": "bad_arguments: analyze_url: max_screens must be integer; viewports must be array.\nFix: analyze_url {\"url\": \"https://example.com\"} (max_screens left out (wrong value); viewports left out (wrong value))\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "compare_variants",
+  "arguments": {
+   "control": {
+    "image": "https://x/a.png"
+   },
+   "variants": {
+    "image_url": "https://x/b.png"
+   }
+  },
+  "text": "bad_arguments: compare_variants: control.image is not an argument of this tool; variants must be array.\nFix: compare_variants {\"control\": \"<control>\", \"variants\": \"<variants>\"} (control left out (wrong value); variants left out (wrong value))\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "rank_preference",
+  "arguments": {
+   "items": [
+    {
+     "image_url": "https://x/a.png"
+    },
+    {
+     "image_url": "https://x/b.png"
+    }
+   ]
+  },
+  "text": "bad_arguments: rank_preference: items is not an argument of this tool; variants is required.\nFix: rank_preference {\"variants\": [{\"image_url\": \"https://x/a.png\"}, {\"image_url\": \"https://x/b.png\"}]} (items is variants)\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "get_findings",
+  "arguments": {
+   "analysisId": "an_1"
+  },
+  "text": "bad_arguments: get_findings: analysisId is not an argument of this tool; analysis_id is required.\nFix: get_findings {\"analysis_id\": \"an_1\"} (analysisId is analysis_id)\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "open_upload",
+  "arguments": {
+   "size": 1000,
+   "fileType": "png"
+  },
+  "text": "bad_arguments: open_upload: fileType is not an argument of this tool; size is not an argument of this tool.\nFix: open_upload {\"file_type\": \"png\"} (size left out (not an argument); fileType is file_type)\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "open_upload",
+  "arguments": {
+   "inline_image_b64": "iVBORw0KGgoAAAANSUhEUg==",
+   "file_path": "./hero.png"
+  },
+  "text": "bad_arguments: open_upload: inline_image_b64 cannot be combined with file_path or size_bytes.\nFix: open_upload {\"inline_image_b64\": \"<base64>\"}\nUse inline_image_b64 alone (optional PNG, JPEG or WebP file_type/file_name, <= 1.5 MB) only inside a network-disabled sandbox; otherwise call open_upload without inline_image_b64 for a signed upload link.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "open_upload",
+  "arguments": {
+   "inline_image_b64": "iVBORw0KGgoAAAANSUhEUg==",
+   "size_bytes": 1000
+  },
+  "text": "bad_arguments: open_upload: inline_image_b64 cannot be combined with file_path or size_bytes.\nFix: open_upload {\"inline_image_b64\": \"<base64>\"}\nUse inline_image_b64 alone (optional PNG, JPEG or WebP file_type/file_name, <= 1.5 MB) only inside a network-disabled sandbox; otherwise call open_upload without inline_image_b64 for a signed upload link.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "open_upload",
+  "arguments": {
+   "inline_image_b64": "iVBORw0KGgoAAAANSUhEUg==",
+   "file_type": "zip"
+  },
+  "text": "bad_arguments: open_upload: inline_image_b64 takes PNG, JPEG or WebP only, not zip.\nFix: open_upload {\"file_type\": \"zip\"}\nUse inline_image_b64 alone (optional PNG, JPEG or WebP file_type/file_name, <= 1.5 MB) only inside a network-disabled sandbox; otherwise call open_upload without inline_image_b64 for a signed upload link.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "open_upload",
+  "arguments": {
+   "inline_image_b64": "iVBORw0KGgoAAAANSUhEUg==",
+   "file_name": "deck.pdf"
+  },
+  "text": "bad_arguments: open_upload: inline_image_b64 takes PNG, JPEG or WebP only, not .pdf.\nFix: open_upload {\"file_name\": \"deck.pdf\"}\nUse inline_image_b64 alone (optional PNG, JPEG or WebP file_type/file_name, <= 1.5 MB) only inside a network-disabled sandbox; otherwise call open_upload without inline_image_b64 for a signed upload link.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "open_upload",
+  "arguments": {
+   "inline_image_b64": "iVBORw0KGgoAAAANSUhEUg==",
+   "bogus": 1
+  },
+  "text": "bad_arguments: open_upload: bogus is not an argument of this tool.\nFix: open_upload {\"inline_image_b64\": \"<base64>\"} (bogus left out (not an argument))\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "get_analysis",
+  "arguments": {
+   "analysis_id": "an_1",
+   "screen": -1,
+   "grids": "yes"
+  },
+  "text": "bad_arguments: get_analysis: grids must be boolean.\nFix: get_analysis {\"analysis_id\": \"an_1\", \"screen\": -1} (grids left out (wrong value))\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "submit_batch",
+  "arguments": {
+   "items": "https://x/a.png"
+  },
+  "text": "bad_arguments: submit_batch: items must be array.\nFix: submit_batch {\"items\": \"<items>\"} (items left out (wrong value))\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "get_inspiration",
+  "arguments": {
+   "kind": "pricing",
+   "n": "five",
+   "color": "dark"
+  },
+  "text": "bad_arguments: get_inspiration: color is not an argument of this tool; n must be integer.\nFix: get_inspiration {\"kind\": \"pricing\"} (n left out (wrong value); color left out (not an argument))\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "compare_variants",
+  "arguments": {
+   "control": {
+    "image_b64": "iVBORw0KGgo="
+   },
+   "variants": [
+    {
+     "image_url": "https://x/b.png"
+    }
+   ]
+  },
+  "text": "bad_arguments: compare_variants: control.image_b64 is not an argument of this tool.\nFix: compare_variants {\"variants\": [{\"image_url\": \"https://x/b.png\"}], \"control\": \"<control>\"} (control left out (wrong value))\nImages travel by address or upload, never as base64 in a call: a file on this machine goes through open_upload (then its upload_id), a file attached in a chat app through import_file.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_image",
+  "arguments": {
+   "image_url": "https://example.com/pricing/"
+  },
+  "text": "bad_arguments: analyze_image: image_url is the address of a web page, not of an image or PDF.\nFix: analyze_url {\"url\": \"https://example.com/pricing/\"}\nA live public web page goes to analyze_url (its screens one at a time) or simulate_visit (the whole visit: scrolling, reading and where people look over time); image_url takes the address of a PNG, JPEG, WebP or PDF.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_image",
+  "arguments": {
+   "image_url": "https://example.com/index.html?ref=x"
+  },
+  "text": "bad_arguments: analyze_image: image_url is the address of a web page, not of an image or PDF.\nFix: analyze_url {\"url\": \"https://example.com/index.html?ref=x\"}\nA live public web page goes to analyze_url (its screens one at a time) or simulate_visit (the whole visit: scrolling, reading and where people look over time); image_url takes the address of a PNG, JPEG, WebP or PDF.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_image",
+  "arguments": {
+   "url": "https://example.com"
+  },
+  "text": "bad_arguments: analyze_image: url is not an argument of this tool.\nFix: analyze_url {\"url\": \"https://example.com\"}\nA live public web page goes to analyze_url (its screens one at a time) or simulate_visit (the whole visit: scrolling, reading and where people look over time); image_url takes the address of a PNG, JPEG, WebP or PDF.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_image",
+  "arguments": {
+   "url": "https://example.com/pricing",
+   "target_text": "Start"
+  },
+  "text": "bad_arguments: analyze_image: url is not an argument of this tool.\nFix: analyze_url {\"url\": \"https://example.com/pricing\"}\nA live public web page goes to analyze_url (its screens one at a time) or simulate_visit (the whole visit: scrolling, reading and where people look over time); image_url takes the address of a PNG, JPEG, WebP or PDF.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_image",
+  "arguments": {
+   "url": "https://example.com",
+   "image_url": "https://x/a.png"
+  },
+  "text": "bad_arguments: analyze_image: url is not an argument of this tool.\nFix: analyze_image {\"image_url\": \"https://x/a.png\"} (url left out (not an argument))\nA live public web page goes to analyze_url (its screens one at a time) or simulate_visit (the whole visit: scrolling, reading and where people look over time); image_url takes the address of a PNG, JPEG, WebP or PDF.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_image",
+  "arguments": {
+   "image_url": "./shots/hero.png"
+  },
+  "text": "bad_arguments: analyze_image: image_url is a path on your machine, which this server cannot read.\nFix: open_upload {\"file_path\": \"./shots/hero.png\"}\nThis server cannot read files on your machine: open_upload returns the command that sends the file and the upload_id to pass instead.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_image",
+  "arguments": {
+   "image_url": "~/Desktop/hero.png"
+  },
+  "text": "bad_arguments: analyze_image: image_url is a path on your machine, which this server cannot read.\nFix: open_upload {\"file_path\": \"~/Desktop/hero.png\"}\nThis server cannot read files on your machine: open_upload returns the command that sends the file and the upload_id to pass instead.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_image",
+  "arguments": {
+   "image_url": "file:///Users/me/hero.png"
+  },
+  "text": "bad_arguments: analyze_image: image_url is a path on your machine, which this server cannot read.\nFix: open_upload {\"file_path\": \"file:///Users/me/hero.png\"}\nThis server cannot read files on your machine: open_upload returns the command that sends the file and the upload_id to pass instead.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_image",
+  "arguments": {
+   "image_url": "C:\\Users\\me\\hero.png"
+  },
+  "text": "bad_arguments: analyze_image: image_url is a path on your machine, which this server cannot read.\nFix: open_upload {\"file_path\": \"C:\\\\Users\\\\me\\\\hero.png\"}\nThis server cannot read files on your machine: open_upload returns the command that sends the file and the upload_id to pass instead.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_image",
+  "arguments": {
+   "image_url": "/tmp/hero.png"
+  },
+  "text": "bad_arguments: analyze_image: image_url is a path on your machine, which this server cannot read.\nFix: open_upload {\"file_path\": \"/tmp/hero.png\"}\nThis server cannot read files on your machine: open_upload returns the command that sends the file and the upload_id to pass instead.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_image",
+  "arguments": {
+   "image_url": "https://cdn.example.com/demo.MP4?t=3"
+  },
+  "text": "bad_arguments: analyze_image: image_url is a video, which is not analysed.\nVideo is not analysed: a still frame of it can be, sent as an image through open_upload; a recorded visit goes through open_upload to analyze_session.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_image",
+  "arguments": {
+   "image_url": "./recording.mov"
+  },
+  "text": "bad_arguments: analyze_image: image_url is a video, which is not analysed.\nVideo is not analysed: a still frame of it can be, sent as an image through open_upload; a recorded visit goes through open_upload to analyze_session.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_image",
+  "arguments": {
+   "image_url": "https://images.example.com/photo-123?w=800"
+  },
+  "text": null
+ },
+ {
+  "tool": "analyze_url",
+  "arguments": {
+   "url": "http://localhost:3000/pricing"
+  },
+  "text": "bad_arguments: analyze_url: url is on localhost or a private network, which cannot be reached from here.\nFix: open_upload {\"file_name\": \"<a screenshot of the page>.png\"}\nA page on localhost or a private network cannot be reached from here: screenshot it where it runs, send the screenshot with open_upload, then analyze_image with its upload_id.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_url",
+  "arguments": {
+   "url": "http://127.0.0.1:8080"
+  },
+  "text": "bad_arguments: analyze_url: url is on localhost or a private network, which cannot be reached from here.\nFix: open_upload {\"file_name\": \"<a screenshot of the page>.png\"}\nA page on localhost or a private network cannot be reached from here: screenshot it where it runs, send the screenshot with open_upload, then analyze_image with its upload_id.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_url",
+  "arguments": {
+   "url": "https://user:pw@192.168.1.20:8443/app"
+  },
+  "text": "bad_arguments: analyze_url: url is on localhost or a private network, which cannot be reached from here.\nFix: open_upload {\"file_name\": \"<a screenshot of the page>.png\"}\nA page on localhost or a private network cannot be reached from here: screenshot it where it runs, send the screenshot with open_upload, then analyze_image with its upload_id.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_url",
+  "arguments": {
+   "url": "http://[::1]:5173/"
+  },
+  "text": "bad_arguments: analyze_url: url is on localhost or a private network, which cannot be reached from here.\nFix: open_upload {\"file_name\": \"<a screenshot of the page>.png\"}\nA page on localhost or a private network cannot be reached from here: screenshot it where it runs, send the screenshot with open_upload, then analyze_image with its upload_id.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_url",
+  "arguments": {
+   "url": "http://172.20.0.5/"
+  },
+  "text": "bad_arguments: analyze_url: url is on localhost or a private network, which cannot be reached from here.\nFix: open_upload {\"file_name\": \"<a screenshot of the page>.png\"}\nA page on localhost or a private network cannot be reached from here: screenshot it where it runs, send the screenshot with open_upload, then analyze_image with its upload_id.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_url",
+  "arguments": {
+   "url": "http://172.32.0.5/"
+  },
+  "text": null
+ },
+ {
+  "tool": "analyze_url",
+  "arguments": {
+   "url": "./dist/index.html"
+  },
+  "text": "bad_arguments: analyze_url: url is a path on your machine, which this server cannot read.\nFix: open_upload {\"file_name\": \"<a screenshot of the page>.png\"}\nA page on localhost or a private network cannot be reached from here: screenshot it where it runs, send the screenshot with open_upload, then analyze_image with its upload_id.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_url",
+  "arguments": {
+   "url": "https://example.com/"
+  },
+  "text": null
+ },
+ {
+  "tool": "analyze_session",
+  "arguments": {},
+  "text": "bad_arguments: analyze_session: give upload_id (a recording sent with open_upload) or connector (a PostHog replay).\nFix: open_upload {\"file_name\": \"<the recording>.mp4\"} (then analyze_session with its upload_id)\nA recording or replay file on this machine (mp4, webm, or a replay's JSON events) goes through open_upload, then its upload_id comes here; a replay kept in PostHog comes through connector.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_session",
+  "arguments": {
+   "upload_id": "up_1",
+   "connector": {
+    "kind": "posthog",
+    "host": "us",
+    "project_id": "385783",
+    "session_id": "018f-abc",
+    "api_key": "phx_TEST0000redactme0000"
+   }
+  },
+  "text": "bad_arguments: analyze_session: give upload_id or connector, not both.\nFix: analyze_session {\"upload_id\": \"<the upload_id>\"}\nA recording or replay file on this machine (mp4, webm, or a replay's JSON events) goes through open_upload, then its upload_id comes here; a replay kept in PostHog comes through connector.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_session",
+  "arguments": {
+   "recording_url": "https://user:pw@example.com/visit.mp4"
+  },
+  "text": "bad_arguments: analyze_session: recording_url is not taken: a recording is never fetched from an address.\nFix: open_upload {\"file_name\": \"<the recording>.mp4\"} (then analyze_session with its upload_id)\nA recording or replay file on this machine (mp4, webm, or a replay's JSON events) goes through open_upload, then its upload_id comes here; a replay kept in PostHog comes through connector.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_session",
+  "arguments": {
+   "connector": {
+    "kind": "posthog",
+    "host": "https://us.posthog.com",
+    "project_id": "385783",
+    "session_id": "018f-abc",
+    "api_key": "phx_TEST0000redactme0000"
+   }
+  },
+  "text": "bad_arguments: analyze_session: connector.host must be the PostHog Cloud region, \"us\" or \"eu\", never an address.\nFix: analyze_session {\"connector\": {\"kind\": \"posthog\", \"host\": \"us\", \"project_id\": \"<project id>\", \"session_id\": \"<session id>\", \"api_key\": \"<your read-only key>\"}}\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_session",
+  "arguments": {
+   "connector": {
+    "kind": "posthog",
+    "host": "127.0.0.1",
+    "project_id": "385783",
+    "session_id": "018f-abc",
+    "api_key": "phx_TEST0000redactme0000"
+   }
+  },
+  "text": "bad_arguments: analyze_session: connector.host must be the PostHog Cloud region, \"us\" or \"eu\", never an address.\nFix: analyze_session {\"connector\": {\"kind\": \"posthog\", \"host\": \"us\", \"project_id\": \"<project id>\", \"session_id\": \"<session id>\", \"api_key\": \"<your read-only key>\"}}\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_session",
+  "arguments": {
+   "connector": {
+    "kind": "posthog",
+    "host": "https://169.254.169.254",
+    "project_id": "385783",
+    "session_id": "018f-abc",
+    "api_key": "phx_TEST0000redactme0000"
+   }
+  },
+  "text": "bad_arguments: analyze_session: connector.host must be the PostHog Cloud region, \"us\" or \"eu\", never an address.\nFix: analyze_session {\"connector\": {\"kind\": \"posthog\", \"host\": \"us\", \"project_id\": \"<project id>\", \"session_id\": \"<session id>\", \"api_key\": \"<your read-only key>\"}}\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_session",
+  "arguments": {
+   "connector": {
+    "kind": "posthog",
+    "host": "https://user:pass@us.posthog.com",
+    "project_id": "385783",
+    "session_id": "018f-abc",
+    "api_key": "phx_TEST0000redactme0000"
+   }
+  },
+  "text": "bad_arguments: analyze_session: connector.host must be the PostHog Cloud region, \"us\" or \"eu\", never an address.\nFix: analyze_session {\"connector\": {\"kind\": \"posthog\", \"host\": \"us\", \"project_id\": \"<project id>\", \"session_id\": \"<session id>\", \"api_key\": \"<your read-only key>\"}}\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_session",
+  "arguments": {
+   "connector": {
+    "kind": "posthog",
+    "host": "US",
+    "project_id": "385783",
+    "session_id": "018f-abc",
+    "api_key": "phx_TEST0000redactme0000"
+   }
+  },
+  "text": "bad_arguments: analyze_session: connector.host must be the PostHog Cloud region, \"us\" or \"eu\", never an address.\nFix: analyze_session {\"connector\": {\"kind\": \"posthog\", \"host\": \"us\", \"project_id\": \"<project id>\", \"session_id\": \"<session id>\", \"api_key\": \"<your read-only key>\"}}\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_session",
+  "arguments": {
+   "connector": {
+    "kind": "posthog",
+    "project_id": "385783",
+    "session_id": "018f-abc",
+    "api_key": "phx_TEST0000redactme0000"
+   },
+   "viewport": "tablet"
+  },
+  "text": "bad_arguments: analyze_session: viewport must be one of \"desktop\", \"mobile\".\nFix: analyze_session {\"connector\": {\"kind\": \"posthog\", \"project_id\": \"385783\", \"session_id\": \"018f-abc\", \"api_key\": \"<redacted>\"}} (viewport left out (wrong value))\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_session",
+  "arguments": {
+   "connector": {
+    "kind": "posthog",
+    "host": "us",
+    "project_id": "385783",
+    "session_id": "../../api/projects",
+    "api_key": "phx_TEST0000redactme0000"
+   }
+  },
+  "text": "bad_arguments: analyze_session: connector.session_id must be a plain id (letters, digits, _ . : -).\nFix: analyze_session {\"connector\": {\"kind\": \"posthog\", \"host\": \"us\", \"project_id\": \"<project id>\", \"session_id\": \"<session id>\", \"api_key\": \"<your read-only key>\"}}\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_session",
+  "arguments": {
+   "connector": {
+    "kind": "posthog",
+    "host": "us",
+    "project_id": "385783",
+    "session_id": "018f-abc",
+    "api_key": "phx_TEST0000redactme0000"
+   },
+   "viewport": "tablet",
+   "renders": 3
+  },
+  "text": "bad_arguments: analyze_session: renders must be one of \"strip\", \"none\", \"overlay\"; renders must be string; viewport must be one of \"desktop\", \"mobile\".\nFix: analyze_session {\"connector\": {\"kind\": \"posthog\", \"host\": \"us\", \"project_id\": \"385783\", \"session_id\": \"018f-abc\", \"api_key\": \"<redacted>\"}} (viewport left out (wrong value); renders left out (wrong value))\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_session",
+  "arguments": {
+   "connector": {
+    "kind": "posthog",
+    "host": "us",
+    "project_id": "385783",
+    "session_id": "018f-abc",
+    "api_key": "phx_TEST0000redactme0000",
+    "token": "x"
+   }
+  },
+  "text": "bad_arguments: analyze_session: connector.token is not an argument of this tool.\nFix: analyze_session {\"connector\": {\"kind\": \"posthog\", \"host\": \"us\", \"project_id\": \"<project id>\", \"session_id\": \"<session id>\", \"api_key\": \"<your read-only key>\"}}\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_session",
+  "arguments": {
+   "upload_id": "up_1",
+   "api_key": "phx_TEST0000redactme0000",
+   "url": "https://user:pw@example.com/p",
+   "setting": "replay"
+  },
+  "text": "bad_arguments: analyze_session: api_key is not an argument of this tool; setting must be one of \"recorded\", \"live\".\nFix: analyze_session {\"upload_id\": \"up_1\", \"url\": \"https://example.com/p\"} (api_key left out (not an argument); setting left out (wrong value))\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_session",
+  "arguments": {
+   "upload_id": "up_1",
+   "priorities": []
+  },
+  "text": "bad_arguments: analyze_session: priorities must have at least 1 items.\nFix: analyze_session {\"upload_id\": \"up_1\"} (priorities left out (wrong value))\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_session",
+  "arguments": {
+   "connector": {
+    "kind": "posthog",
+    "host": "us",
+    "project_id": "385783",
+    "session_id": "s1\n",
+    "api_key": "phx_TEST0000redactme0000"
+   }
+  },
+  "text": "bad_arguments: analyze_session: connector.session_id must be a plain id (letters, digits, _ . : -).\nFix: analyze_session {\"connector\": {\"kind\": \"posthog\", \"host\": \"us\", \"project_id\": \"<project id>\", \"session_id\": \"<session id>\", \"api_key\": \"<your read-only key>\"}}\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_session",
+  "arguments": {
+   "connector": {
+    "kind": "posthog",
+    "host": "us",
+    "project_id": "1\n",
+    "session_id": "018f-abc",
+    "api_key": "phx_TEST0000redactme0000"
+   }
+  },
+  "text": "bad_arguments: analyze_session: connector.project_id must be a plain id (letters, digits, _ . : -).\nFix: analyze_session {\"connector\": {\"kind\": \"posthog\", \"host\": \"us\", \"project_id\": \"<project id>\", \"session_id\": \"<session id>\", \"api_key\": \"<your read-only key>\"}}\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_session",
+  "arguments": {
+   "upload_id": "up_1",
+   "viewport": "tablet",
+   "url": "https://shop.example.com/p?plan=pro&token=tok_SECRET1&API_KEY=phx_TEST0000redactme0000#access_token=frag_SECRET2&s=1"
+  },
+  "text": "bad_arguments: analyze_session: viewport must be one of \"desktop\", \"mobile\".\nFix: analyze_session {\"upload_id\": \"up_1\", \"url\": \"https://shop.example.com/p?plan=pro#s=1\"} (viewport left out (wrong value))\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_image",
+  "arguments": {
+   "image_url": "https://cdn.example.com/a.png?sig=sig_SECRET3&w=800",
+   "renders": [
+    "overlay"
+   ]
+  },
+  "text": "bad_arguments: analyze_image: renders must be string.\nFix: analyze_image {\"image_url\": \"https://cdn.example.com/a.png?w=800\"} (renders left out (wrong value))\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_session",
+  "arguments": {
+   "connector": {
+    "kind": "posthog",
+    "project_id": "1",
+    "session_id": "s1"
+   }
+  },
+  "text": "bad_arguments: analyze_session: connector.api_key is required.\nFix: analyze_session {\"connector\": {\"kind\": \"posthog\", \"host\": \"us\", \"project_id\": \"<project id>\", \"session_id\": \"<session id>\", \"api_key\": \"<your read-only key>\"}}\nRepeating this call unchanged will not help."
+ }
+]

@@ -1,0 +1,270 @@
+{
+ "jobs": [
+  {
+   "jobs": [
+    {
+     "label": "control",
+     "job_id": "job_1",
+     "survey_cached": false
+    },
+    {
+     "label": "new",
+     "labelled": true,
+     "job_id": "job_2",
+     "survey_cached": true
+    }
+   ],
+   "answer": {
+    "text": "Visit comparison started: each version's visit is simulated first, as a job; the comparison runs once every version has its simulation_id.\n- \"control\": its page is captured first, then the visit is simulated (a few minutes), job job_1.\n- \"new\": the visit is being simulated, job job_2.\n\nNext: get_job {\"job_id\": \"job_1\"}: the job's progress; once it is done it gives that version's simulation_id.\nNext: get_job {\"job_id\": \"job_2\"}: the job's progress; once it is done it gives that version's simulation_id.\nNext: compare_variants {\"goal\": \"visit\", \"control\": {\"simulation_id\": \"<simulation_id from get_job job_1>\"}, \"variants\": [{\"simulation_id\": \"<simulation_id from get_job job_2>\", \"label\": \"new\"}]}: with every simulation_id filled in from its job, the comparison itself, with no new simulation.",
+    "next_calls": [
+     {
+      "name": "get_job",
+      "arguments": {
+       "job_id": "job_1"
+      },
+      "why": "the job's progress; once it is done it gives that version's simulation_id."
+     },
+     {
+      "name": "get_job",
+      "arguments": {
+       "job_id": "job_2"
+      },
+      "why": "the job's progress; once it is done it gives that version's simulation_id."
+     },
+     {
+      "name": "compare_variants",
+      "arguments": {
+       "goal": "visit",
+       "control": {
+        "simulation_id": "<simulation_id from get_job job_1>"
+       },
+       "variants": [
+        {
+         "simulation_id": "<simulation_id from get_job job_2>",
+         "label": "new"
+        }
+       ]
+      },
+      "why": "with every simulation_id filled in from its job, the comparison itself, with no new simulation."
+     }
+    ]
+   }
+  },
+  {
+   "jobs": [
+    {
+     "label": "old",
+     "labelled": true,
+     "simulation_id": "sim_a"
+    },
+    {
+     "label": "variant 1",
+     "job_id": "job_3",
+     "survey_cached": true
+    },
+    {
+     "label": "Café – Über uns 🚀",
+     "labelled": true,
+     "simulation_id": "sim_c"
+    }
+   ],
+   "answer": {
+    "text": "Visit comparison started: each version's visit is simulated first, as a job; the comparison runs once every version has its simulation_id.\n- \"old\": simulated, simulation_id sim_a.\n- \"variant 1\": the visit is being simulated, job job_3.\n- \"Café – Über uns 🚀\": simulated, simulation_id sim_c.\n\nNext: get_job {\"job_id\": \"job_3\"}: the job's progress; once it is done it gives that version's simulation_id.\nNext: compare_variants {\"goal\": \"visit\", \"control\": {\"simulation_id\": \"sim_a\", \"label\": \"old\"}, \"variants\": [{\"simulation_id\": \"<simulation_id from get_job job_3>\"}, {\"simulation_id\": \"sim_c\", \"label\": \"Café – Über uns 🚀\"}]}: with every simulation_id filled in from its job, the comparison itself, with no new simulation.",
+    "next_calls": [
+     {
+      "name": "get_job",
+      "arguments": {
+       "job_id": "job_3"
+      },
+      "why": "the job's progress; once it is done it gives that version's simulation_id."
+     },
+     {
+      "name": "compare_variants",
+      "arguments": {
+       "goal": "visit",
+       "control": {
+        "simulation_id": "sim_a",
+        "label": "old"
+       },
+       "variants": [
+        {
+         "simulation_id": "<simulation_id from get_job job_3>"
+        },
+        {
+         "simulation_id": "sim_c",
+         "label": "Café – Über uns 🚀"
+        }
+       ]
+      },
+      "why": "with every simulation_id filled in from its job, the comparison itself, with no new simulation."
+     }
+    ]
+   }
+  }
+ ],
+ "refusals": [
+  {
+   "arguments": {
+    "goal": "visit",
+    "control": {
+     "image_url": "https://x/a.png"
+    },
+    "variants": [
+     {
+      "url": "https://x.example/b"
+     }
+    ]
+   },
+   "text": "invalid_arguments: goal \"visit\" compares whole page visits: give each version as {url} (a public page), {survey_id} or {simulation_id} from an earlier simulated visit. Images (image_url, upload_id, analysis_id) are compared on one screen with the goals focus, target, text_load or hierarchy.\nRepeating this call unchanged will not help."
+  },
+  {
+   "arguments": {
+    "goal": "visit",
+    "control": {
+     "url": "https://x.example/a"
+    },
+    "variants": [
+     {
+      "analysis_id": "an_1",
+      "url": "https://x.example/b"
+     }
+    ]
+   },
+   "text": "invalid_arguments: goal \"visit\" compares whole page visits: give each version as {url} (a public page), {survey_id} or {simulation_id} from an earlier simulated visit. Images (image_url, upload_id, analysis_id) are compared on one screen with the goals focus, target, text_load or hierarchy.\nRepeating this call unchanged will not help."
+  },
+  {
+   "arguments": {
+    "goal": "visit",
+    "control": {
+     "url": "https://x.example/a"
+    },
+    "variants": [
+     {
+      "url": "https://x.example/b"
+     }
+    ],
+    "priorities": [
+     {
+      "text": "Buy"
+     }
+    ]
+   },
+   "text": null
+  },
+  {
+   "arguments": {
+    "goal": "focus",
+    "control": {
+     "url": "https://x.example/a"
+    },
+    "variants": [
+     {
+      "image_url": "https://x/b.png"
+     }
+    ]
+   },
+   "text": "invalid_arguments: url, survey_id and simulation_id on a version, and viewports, preset, max_seconds, found_when and page_type, are for goal \"visit\" (whole page visits); with this goal each version is one image (image_url, upload_id or analysis_id).\nRepeating this call unchanged will not help."
+  },
+  {
+   "arguments": {
+    "control": {
+     "image_url": "https://x/a.png"
+    },
+    "variants": [
+     {
+      "image_url": "https://x/b.png"
+     }
+    ],
+    "max_seconds": 60
+   },
+   "text": "invalid_arguments: url, survey_id and simulation_id on a version, and viewports, preset, max_seconds, found_when and page_type, are for goal \"visit\" (whole page visits); with this goal each version is one image (image_url, upload_id or analysis_id).\nRepeating this call unchanged will not help."
+  },
+  {
+   "arguments": {
+    "goal": "visit",
+    "control": {
+     "url": "https://x.example/a",
+     "target_text": "Sign up"
+    },
+    "variants": [
+     {
+      "simulation_id": "sim_b"
+     }
+    ],
+    "found_when": "clicked",
+    "preset": "reader"
+   },
+   "text": null
+  },
+  {
+   "arguments": {
+    "goal": "hierarchy",
+    "control": {
+     "analysis_id": "an_1"
+    },
+    "variants": [
+     {
+      "upload_id": "up_1"
+     }
+    ],
+    "priorities": [
+     {
+      "text": "Buy"
+     }
+    ]
+   },
+   "text": null
+  },
+  {
+   "arguments": {
+    "goal": "visit",
+    "control": {
+     "url": "https://x.example/a"
+    },
+    "variants": [
+     {
+      "url": "https://x.example/b"
+     }
+    ],
+    "found_when": "clicked"
+   },
+   "text": "invalid_arguments: found_when says when the key element counts as found: name that element with target_text (its visible words) or target on the control.\nRepeating this call unchanged will not help."
+  },
+  {
+   "arguments": {
+    "goal": "visit",
+    "control": {
+     "url": "https://x.example/a",
+     "target": [
+      0.1,
+      0.2,
+      0.3,
+      0.4
+     ]
+    },
+    "variants": [
+     {
+      "survey_id": "srv_1"
+     }
+    ],
+    "found_when": "seen",
+    "priorities": []
+   },
+   "text": null
+  },
+  {
+   "arguments": {
+    "goal": "visit",
+    "control": {
+     "url": ""
+    },
+    "variants": [
+     {
+      "url": "https://x.example/b"
+     }
+    ]
+   },
+   "text": "invalid_arguments: goal \"visit\" compares whole page visits: give each version as {url} (a public page), {survey_id} or {simulation_id} from an earlier simulated visit. Images (image_url, upload_id, analysis_id) are compared on one screen with the goals focus, target, text_load or hierarchy.\nRepeating this call unchanged will not help."
+  }
+ ]
+}

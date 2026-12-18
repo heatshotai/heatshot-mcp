@@ -1,0 +1,44 @@
+{
+  "name": "@heatshot/cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cross-agent CLI for Heatshot: non-interactive MCP setup (init), headless OAuth/device login, doctor, analyze, simulate, and credits.",
+  "homepage": "https://heatshot.ai/docs/mcp/overview",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/heatshotai/heatshot-mcp.git",
+    "directory": "cli"
+  },
+  "bugs": {
+    "url": "https://github.com/heatshotai/heatshot-mcp/issues"
+  },
+  "keywords": [
+    "heatshot",
+    "cli",
+    "mcp",
+    "model-context-protocol",
+    "ux",
+    "attention",
+    "design"
+  ],
+  "type": "module",
+  "bin": {
+    "heatshot": "bin/heatshot.js"
+  },
+  "files": [
+    "bin",
+    "LICENSE",
+    "README.md",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "@heatshot/mcp": "0.1.0"
+  }
+}

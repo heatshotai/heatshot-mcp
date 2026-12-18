@@ -1,0 +1,28 @@
+[
+ {
+  "what": "the storage",
+  "status": 503,
+  "retry_after": "7",
+  "body": {
+   "error": {
+    "code": "temporarily_unavailable",
+    "message": "the storage is busy right now",
+    "retryable": true
+   }
+  },
+  "text": "temporarily_unavailable: the storage is busy right now\nSafe to repeat after 7 s."
+ },
+ {
+  "what": "the page renderer",
+  "status": 503,
+  "retry_after": "30",
+  "body": {
+   "error": {
+    "code": "temporarily_unavailable",
+    "message": "the page renderer is busy right now",
+    "retryable": true
+   }
+  },
+  "text": "temporarily_unavailable: the page renderer is busy right now\nSafe to repeat after 30 s."
+ }
+]

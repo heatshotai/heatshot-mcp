@@ -1,0 +1,548 @@
+{
+ "_note": "Request_simulate_visit from docs/api/heatshot-openapi.json (Contract v1.8.0, dev 30dc4075), $refs inlined; validated in mcp/tests/visit-compare.test.mjs.",
+ "schema": {
+  "type": "object",
+  "properties": {
+   "url": {
+    "description": "the page (public http(s)); not with survey_id or local_survey_upload_id. This caller's capture of the same address and viewport within 24 h is reused unless fresh is true",
+    "type": "string",
+    "format": "uri",
+    "x-when-absent": "one of url, survey_id, local_survey_upload_id is required"
+   },
+   "survey_id": {
+    "description": "a stored capture of the page (srv_..., from an earlier simulation's answer, 24 h); not with url or local_survey_upload_id. A capture is kept for 24 hours, readable only by the account that made it, then deleted: the page's screenshots at each scroll stop (one per half screen, as PNG and JPEG), the served attention maps of them, and its visible elements with at most 120 characters of their text each (an analyze-url call keeps no screenshot unless asked)",
+    "type": "string",
+    "pattern": "^srv_",
+    "x-when-absent": "one of url, survey_id, local_survey_upload_id is required"
+   },
+   "local_survey_upload_id": {
+    "description": "a page captured on your own machine (localhost, a local folder, a build behind a sign-in): the upload_id of the helper's bundle (`GET /v1/local-survey/capture-survey.mjs`; `POST /v1/uploads/link` with file_type zip); not with url or survey_id. No capture is charged; viewports default to the bundle's own; the answer's survey_id reuses it for 24 h; page_type auto reads the path the helper walked (a local file or a path that says nothing: pass page_type). A capture is kept for 24 hours, readable only by the account that made it, then deleted: the page's screenshots at each scroll stop (one per half screen, as PNG and JPEG), the served attention maps of them, and its visible elements with at most 120 characters of their text each (an analyze-url call keeps no screenshot unless asked)",
+    "type": "string",
+    "pattern": "^(upl_[0-9]{24}|upu_l[0-9]{23})$",
+    "x-when-absent": "one of url, survey_id, local_survey_upload_id is required"
+   },
+   "fresh": {
+    "description": "true: capture the page again instead of reusing this caller's capture of the last 24 h. A capture is kept for 24 hours, readable only by the account that made it, then deleted: the page's screenshots at each scroll stop (one per half screen, as PNG and JPEG), the served attention maps of them, and its visible elements with at most 120 characters of their text each (an analyze-url call keeps no screenshot unless asked)",
+    "type": "boolean",
+    "default": false
+   },
+   "viewports": {
+    "description": "desktop and / or mobile (a phone): a name, a comma-separated string or a list (default both)",
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "desktop",
+        "mobile"
+       ]
+      },
+      "minItems": 1,
+      "maxItems": 2
+     }
+    ],
+    "default": [
+     "desktop",
+     "mobile"
+    ]
+   },
+   "preset": {
+    "description": "a kind of visitor; not with dials. Left out (and no dials): the population of first-time visitors: bouncer | scanner | reader | explorer. Values: bouncer: interest at the 10th percentile, reading at the 50th (the region of interest up to the 25th percentile): leaves early; a point of the dials; its smallest real differences are measured at each published panel; scanner: interest 50th, reading 15th (interest 25-75th, reading up to the 30th): moves on fast; a point of the dials; its smallest real differences are measured at each published panel; reader: interest 60th, reading 85th (interest 40-80th, reading from the 70th): stops long and reads; a point of the dials; its smallest real differences are measured at each published panel; explorer: interest 90th, reading 50th (interest from the 75th): goes deep; a point of the dials; its smallest real differences are measured at each published panel",
+    "type": "string",
+    "enum": [
+     "bouncer",
+     "scanner",
+     "reader",
+     "explorer"
+    ],
+    "x-quality": {
+     "bouncer": "interest at the 10th percentile, reading at the 50th (the region of interest up to the 25th percentile): leaves early; a point of the dials; its smallest real differences are measured at each published panel",
+     "scanner": "interest 50th, reading 15th (interest 25-75th, reading up to the 30th): moves on fast; a point of the dials; its smallest real differences are measured at each published panel",
+     "reader": "interest 60th, reading 85th (interest 40-80th, reading from the 70th): stops long and reads; a point of the dials; its smallest real differences are measured at each published panel",
+     "explorer": "interest 90th, reading 50th (interest from the 75th): goes deep; a point of the dials; its smallest real differences are measured at each published panel"
+    },
+    "x-when-absent": "the population of first-time visitors (unless dials are given)"
+   },
+   "dials": {
+    "description": "`{interest, reading}`: the visitor as two percentiles of the population (0-100); not with preset. A visitor with dials costs about twice the loop. Measured: a dialled visitor's numbers carry no smallest real difference: compare versions only at the same dials, seed and panel",
+    "type": "object",
+    "x-measured": "a dialled visitor's numbers carry no smallest real difference: compare versions only at the same dials, seed and panel",
+    "allOf": [
+     {
+      "type": "object",
+      "properties": {
+       "interest": {
+        "description": "0-100: the visitor's interest, as a percentile of first-time visitors (high: goes deep)",
+        "type": "number",
+        "minimum": 0,
+        "maximum": 100
+       },
+       "reading": {
+        "description": "0-100: the visitor's reading style, as a percentile of first-time visitors (high: stops long and reads). A number, not the visit's reading switch (the top-level reading: true | false)",
+        "type": "number",
+        "minimum": 0,
+        "maximum": 100
+       }
+      },
+      "additionalProperties": false,
+      "required": [
+       "interest",
+       "reading"
+      ]
+     }
+    ],
+    "x-when-absent": "the population of first-time visitors (unless a preset is given)"
+   },
+   "mode": {
+    "description": "what the visitor's depth responds to: layout (default layout). Currently only 'layout' is served; 'content' is not available yet (400 option_unavailable): content: held: needs a page-understanding model this API does not serve yet. Values: layout: depth from the page's length and its layout (amount, attention, text per band)",
+    "type": "string",
+    "default": "layout",
+    "enum": [
+     "layout"
+    ],
+    "x-quality": {
+     "layout": "depth from the page's length and its layout (amount, attention, text per band)"
+    }
+   },
+   "panel": {
+    "description": "how many simulated visitors: one of the published panels, each with its own measured smallest real difference and seed spread (any other panel is 400 option_unavailable); a long page can be over one job step at a panel: 400 option_unavailable, its fix names the largest panel that fits (with the survey_id to re-run on the same capture), or that the page is too long to simulate. Away from the default (panel 200, no preset), a number's smallest real difference is derived: on landing pages the larger of the configuration's own null-edit difference and its measured ratio to the default x the default's value; on product pages its ratio x the product pages' panel-200 value; under panel 200 never below the same visitors' panel-200 value: 100 | 200 | 500 (default 200). Values: 100: the fewest visitors: the widest seed spread and smallest real differences; 200: the default: realism and the edit tests' smallest real differences are measured here; 500: the most visitors: the narrowest seed spread; costs about 2.5-3x the default",
+    "type": "integer",
+    "default": 200,
+    "enum": [
+     100,
+     200,
+     500
+    ],
+    "x-quality": {
+     "100": "the fewest visitors: the widest seed spread and smallest real differences",
+     "200": "the default: realism and the edit tests' smallest real differences are measured here",
+     "500": "the most visitors: the narrowest seed spread; costs about 2.5-3x the default"
+    }
+   },
+   "seed": {
+    "description": "the panel's seed: the same seed, page survey and settings give the same numbers and the same determinism digest (a sha256 over the answer's numbers; a visit's live replays are not in it) (default 20261201). Measured: repeated runs give identical numbers",
+    "type": "integer",
+    "default": 20261201,
+    "x-measured": "repeated runs give identical numbers"
+   },
+   "max_seconds": {
+    "description": "the longest visit simulated, in seconds; the answer reports the natural time on page and the share of visitors the cap cut (10-300, default 300). Measured: realism was checked against real visit logs at 300, the model's horizon",
+    "type": "number",
+    "default": 300,
+    "minimum": 10,
+    "maximum": 300,
+    "x-measured": "realism was checked against real visit logs at 300, the model's horizon"
+   },
+   "page_type": {
+    "description": "the kind of page; auto reads it from the address: a site's root (a language root such as /en or /pt-br too) and its pricing or plans page: landing; product, feature, solution, service, download, integration and template paths: product; app, dashboard, sign-in, sign-up, account, settings, cart and checkout paths: app; docs paths and docs hosts: docs; blog, news and article paths and blog hosts: article; search: search; a listing or directory: mixed; about, contact, team, careers and anything else: unknown; a local survey's from the path its helper walked (a local file has none: unknown, so pass the page's type). The answer reports the type used. Smallest real differences are given for landing pages and for product and app pages, within the page lengths they were measured on; any other page carries none, and its numbers say why: auto | search | app | article | docs | landing | mixed | product | social | video | unknown (default auto). Values: auto: the type read from the address: as the type it resolves to; search: no measured smallest real difference: the answer gives none; app: measured: app and product pages share one group, within the page lengths they were measured on; article: no measured smallest real difference: the answer gives none; docs: no measured smallest real difference: the answer gives none; landing: measured: the answer gives smallest real differences for landing pages within the page lengths they were measured on; mixed: no measured smallest real difference: the answer gives none; product: measured: product and app pages share one group, within the page lengths they were measured on; social: no measured smallest real difference: the answer gives none; video: no measured smallest real difference: the answer gives none; unknown: no measured smallest real difference: the answer gives none",
+    "type": "string",
+    "default": "auto",
+    "enum": [
+     "auto",
+     "search",
+     "app",
+     "article",
+     "docs",
+     "landing",
+     "mixed",
+     "product",
+     "social",
+     "video",
+     "unknown"
+    ],
+    "x-quality": {
+     "auto": "the type read from the address: as the type it resolves to",
+     "search": "no measured smallest real difference: the answer gives none",
+     "app": "measured: app and product pages share one group, within the page lengths they were measured on",
+     "article": "no measured smallest real difference: the answer gives none",
+     "docs": "no measured smallest real difference: the answer gives none",
+     "landing": "measured: the answer gives smallest real differences for landing pages within the page lengths they were measured on",
+     "mixed": "no measured smallest real difference: the answer gives none",
+     "product": "measured: product and app pages share one group, within the page lengths they were measured on",
+     "social": "no measured smallest real difference: the answer gives none",
+     "video": "no measured smallest real difference: the answer gives none",
+     "unknown": "no measured smallest real difference: the answer gives none"
+    }
+   },
+   "shrink": {
+    "description": "how much of the model's response to this page's own design the depth carries (0 = the level of similar pages alone, 1 = the model's whole response); left out = the default per device and page type (desktop landing 0.75, phone landing 0.25, product and app pages 0) (0-1). Measured: measured at 0, 0.25, 0.5, 0.75 and 1 per device and landing / product page, response against realism on sites held out; values between are not measured",
+    "type": "number",
+    "minimum": 0,
+    "maximum": 1,
+    "x-measured": "measured at 0, 0.25, 0.5, 0.75 and 1 per device and landing / product page, response against realism on sites held out; values between are not measured",
+    "x-when-absent": "the chosen share per device and page type: desktop landing 0.75, phone landing 0.25, product and app pages 0, the fitted share elsewhere"
+   },
+   "reading": {
+    "description": "add reading or scanning: per visitor and tick whether it reads (gaze moving along lines of text) or scans, the share of the visit spent reading, and per text element the share who read it, only looked at it or never saw it, its reading seconds and when reading starts. The scroll numbers are the same either way (reading runs after the visit and feeds nothing back); on, the run takes about twice as long (default true); the visit's reading switch (true | false); not dials.reading, which is the visitor's reading style as a percentile. Values: true: the reading block: per tick who reads, per text element who reads it and for how long; false: no reading block",
+    "type": "boolean",
+    "default": true,
+    "x-quality": {
+     "true": "the reading block: per tick who reads, per text element who reads it and for how long",
+     "false": "no reading block"
+    }
+   },
+   "reading_model": {
+    "description": "which fit of the reading model reads the visit: v3 | v3-st2 | v2 | v1 (default v3). Values: v3: default: the widest fit (five sets of recorded web reading); v3-st2: v3 fitted on stricter reading labels (sustained line reading only); v2: the only fit with a page-kind level (`level: page_kind`); v1: the first fit (search, article and task pages); kept for comparison with earlier answers",
+    "type": "string",
+    "default": "v3",
+    "enum": [
+     "v3",
+     "v3-st2",
+     "v2",
+     "v1"
+    ],
+    "x-quality": {
+     "v3": "default: the widest fit (five sets of recorded web reading)",
+     "v3-st2": "v3 fitted on stricter reading labels (sustained line reading only)",
+     "v2": "the only fit with a page-kind level (`level: page_kind`)",
+     "v1": "the first fit (search, article and task pages); kept for comparison with earlier answers"
+    }
+   },
+   "eagerness": {
+    "description": "move how eager visitors are to read per page kind (one offset on the reading probability's logit, fitted per kind); off keeps the fit's own level. Only off is served: landing_product (one offset for landing and product pages) and all_kinds (one offset per page kind) are held, not served yet, and refused with option_unavailable: off (default off). Currently only 'off' is served; 'landing_product', 'all_kinds' are not available yet (400 option_unavailable): landing_product; all_kinds. Values: off: the fit's own level",
+    "type": "string",
+    "default": "off",
+    "enum": [
+     "off"
+    ],
+    "x-quality": {
+     "off": "the fit's own level"
+    }
+   },
+   "level": {
+    "description": "calibrate the reading level per page kind (one offset per kind, fitted on the model's own training visits); not with eagerness: off | page_kind (default off); page_kind needs reading_model v2 (with another model: 400 option_unavailable); not with eagerness. Values: off: the fit's own level; page_kind: with reading_model v2 only: one fitted offset per page kind",
+    "type": "string",
+    "default": "off",
+    "enum": [
+     "off",
+     "page_kind"
+    ],
+    "x-quality": {
+     "off": "the fit's own level",
+     "page_kind": "with reading_model v2 only: one fitted offset per page kind"
+    }
+   },
+   "goal": {
+    "description": "what the visitor is looking for, located as a priority is: `{text}` (EVERY visible occurrence: the target is their union), `{id}` (an element of the capture), `{selector}`, `{box}` or `{box_css, viewport}`, with an optional label; the answer's target.matched lists every place taken as the target; goal mode models finding the target, not deciding to buy or sign up: found means seen and confirmed. To compare two designs, use the population default (no preset or dials) with one form and timing: with the default (goal-p2, seen) the found share resolves about 6 pp on desktop and phone; with a preset or dials no smallest real difference is measured",
+    "type": "object",
+    "allOf": [
+     {
+      "type": "object",
+      "properties": {
+       "text": {
+        "description": "words on the page that are the target (every visible occurrence counts: a nav and a footer \"Pricing\" link are one target)",
+        "type": "string",
+        "x-when-absent": "one of text, id, selector, box, box_css is required"
+       },
+       "id": {
+        "description": "an element id of the capture",
+        "type": "string",
+        "x-when-absent": "one of text, id, selector, box, box_css is required"
+       },
+       "selector": {
+        "description": "a CSS selector on the page",
+        "type": "string",
+        "x-when-absent": "one of text, id, selector, box, box_css is required"
+       },
+       "box": {
+        "description": "a box on the page: all values 1.5 or less are fractions of the page's FIRST screen; any value over 1.5 makes them page CSS px from the page top at the capture's viewport width (below the first screen prefer text, selector or id)",
+        "type": "array",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 4,
+        "maxItems": 4,
+        "x-when-absent": "one of text, id, selector, box, box_css is required"
+       },
+       "box_css": {
+        "description": "[x0, y0, x1, y1] in CSS px as your browser reports them (with viewport)",
+        "type": "array",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 4,
+        "maxItems": 4,
+        "x-when-absent": "one of text, id, selector, box, box_css is required"
+       },
+       "viewport": {
+        "description": "[width, height] of the viewport in CSS px (with box_css)",
+        "type": "array",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 2,
+        "maxItems": 2,
+        "x-when-absent": "needed with box_css only"
+       },
+       "label": {
+        "description": "your name for it (the answer uses it)",
+        "type": "string",
+        "x-when-absent": "the answer names the goal by its text or locator"
+       }
+      },
+      "additionalProperties": false,
+      "allOf": [
+       {
+        "anyOf": [
+         {
+          "required": [
+           "text"
+          ]
+         },
+         {
+          "required": [
+           "id"
+          ]
+         },
+         {
+          "required": [
+           "selector"
+          ]
+         },
+         {
+          "required": [
+           "box"
+          ]
+         },
+         {
+          "required": [
+           "box_css"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "x-when-absent": "no goal: visitors browse freely"
+   },
+   "goal_form": {
+    "description": "how visitors hunt for the goal (named forms of the one model): goal-p2: hunting visitors with a find-then-confirm timing and a give-up rate fitted where give-ups are seen; goal-p1: the first form: hunting tilts fitted on search results pages only, the general visitor's give-up rate, no confirm timing (found = the first look); goal-p3: goal-p2 plus depth-dependent search persistence (the page left below the view and the share never in view) and give-ups fitted on content and product pages: goal-p2 | goal-p1 | goal-p3 (default goal-p2). Values: goal-p2: the default: its smallest real differences (found share, median time to find) are measured with every found_when timing, so two designs compare at it; goal-p1: kept to compare with answers made with it earlier; goal-p3: adds who acts on the target after finding it (`acted`); its smallest real differences are measured with found_when seen",
+    "type": "string",
+    "default": "goal-p2",
+    "enum": [
+     "goal-p2",
+     "goal-p1",
+     "goal-p3"
+    ],
+    "x-quality": {
+     "goal-p2": "the default: its smallest real differences (found share, median time to find) are measured with every found_when timing, so two designs compare at it",
+     "goal-p1": "kept to compare with answers made with it earlier",
+     "goal-p3": "adds who acts on the target after finding it (`acted`); its smallest real differences are measured with found_when seen"
+    }
+   },
+   "found_when": {
+    "description": "what counts as finding the goal, the confirm timing after the eyes first catch it (goal-p1 has none: seen only): seen: found = the target looked at and confirmed (a short confirm look, median 1.5 s); evidence: found = the target read and taken in (confirm median 8 s); clicked: found = the target clicked (confirm median 12 s): seen | evidence | clicked (default seen). Values: seen: the timing of pages whose visits end on the first look (search results pages); evidence: the timing of pages read before the visit ends (content pages); clicked: the timing of pages whose visits end on a click (shopping pages)",
+    "type": "string",
+    "default": "seen",
+    "enum": [
+     "seen",
+     "evidence",
+     "clicked"
+    ],
+    "x-quality": {
+     "seen": "the timing of pages whose visits end on the first look (search results pages)",
+     "evidence": "the timing of pages read before the visit ends (content pages)",
+     "clicked": "the timing of pages whose visits end on a click (shopping pages)"
+    }
+   },
+   "eyes": {
+    "description": "served (default) | runtime: which eyes model the visitors look with (runtime needs a page survey captured with it: surveys from before it answer option_unavailable, capture again with fresh: true). Values: served: the still-screen attention model, stitched down the page with seen-by-age and a read rate per (seconds, words); runtime: the time-course eyes model (one clock per visit, a kernel for what appears); the same scroll numbers as served; costs about the same as served",
+    "type": "string",
+    "enum": [
+     "served",
+     "runtime"
+    ],
+    "default": "served",
+    "x-quality": {
+     "served": "the still-screen attention model, stitched down the page with seen-by-age and a read rate per (seconds, words)",
+     "runtime": "the time-course eyes model (one clock per visit, a kernel for what appears); the same scroll numbers as served; costs about the same as served"
+    }
+   },
+   "replays": {
+    "description": "0-3 visitors replayed frame by frame (default 0; when 0, the strip picture is built from the survey's screens); a replay plays the page live, from a new load of its address",
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 3,
+    "default": 0
+   },
+   "max_elements": {
+    "description": "1-2000 (default 40): the elements answered per viewport, the ones with the most gaze plus every element a priority matched; the stored simulation keeps all (`GET /v1/simulations/{simulation_id}?max_elements=N` answers more)",
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 2000,
+    "default": 40
+   },
+   "priorities": {
+    "description": "1-6 elements to follow through the visit, most important first (the locators of `/v1/analyze-url:` text, selector, id of an element of the capture, box, box_css + viewport; a box on the page: all values 1.5 or less are fractions of the page's FIRST screen; any value over 1.5 makes them page CSS px from the page top at the capture's viewport width (below the first screen prefer text, selector or id)); every visible occurrence is matched and the answer reports their union, each with its own numbers; one that matches nothing answers matched: null with the reason",
+    "type": "array",
+    "minItems": 1,
+    "maxItems": 6,
+    "items": {
+     "type": "object",
+     "properties": {
+      "text": {
+       "description": "the visible text of the element (found as target_text is); given with box, id, box_css or selector, that one finds the element and the text names it",
+       "type": "string",
+       "x-when-absent": "one of text, box, id, box_css, selector is required"
+      },
+      "box": {
+       "description": "[x0, y0, x1, y1] in fractions 0-1 (or pixels of the image when any value is over 1.5); with text, the box finds the element",
+       "type": "array",
+       "items": {
+        "type": "number"
+       },
+       "minItems": 4,
+       "maxItems": 4,
+       "x-when-absent": "one of text, box, id, box_css, selector is required"
+      },
+      "id": {
+       "description": "an element id: from the element list (`POST /v1/elements`) or an earlier analysis; with text, the id finds the element",
+       "type": "string",
+       "x-when-absent": "one of text, box, id, box_css, selector is required"
+      },
+      "box_css": {
+       "description": "[x0, y0, x1, y1] in CSS px as your browser reports them (with viewport)",
+       "type": "array",
+       "items": {
+        "type": "number"
+       },
+       "minItems": 4,
+       "maxItems": 4,
+       "x-when-absent": "one of text, box, id, box_css, selector is required"
+      },
+      "viewport": {
+       "description": "[width, height] of the viewport in CSS px (with box_css)",
+       "type": "array",
+       "items": {
+        "type": "number"
+       },
+       "minItems": 2,
+       "maxItems": 2,
+       "x-when-absent": "optional: left out, it is not used"
+      },
+      "selector": {
+       "description": "a CSS selector on the page (analyze-url only)",
+       "type": "string",
+       "x-when-absent": "one of text, box, id, box_css, selector is required"
+      },
+      "class": {
+       "description": "the element's class when you know it (heading, text, button, nav, image, field, logo, price)",
+       "type": "string",
+       "x-when-absent": "optional: left out, it is not used"
+      },
+      "label": {
+       "description": "your name for it (the answer uses it)",
+       "type": "string",
+       "x-when-absent": "optional: left out, it is not used"
+      },
+      "weight": {
+       "description": "how much the area matters, a positive number on every item or none: a weight says which area to fix first when one needs work; it is not a share of attention to reach: an area judged strong is fine as it is whatever its weight",
+       "type": "number",
+       "exclusiveMinimum": 0,
+       "x-when-absent": "optional: left out, it is not used"
+      }
+     },
+     "additionalProperties": false,
+     "allOf": [
+      {
+       "anyOf": [
+        {
+         "required": [
+          "text"
+         ]
+        },
+        {
+         "required": [
+          "box"
+         ]
+        },
+        {
+         "required": [
+          "id"
+         ]
+        },
+        {
+         "required": [
+          "box_css"
+         ]
+        },
+        {
+         "required": [
+          "selector"
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "x-when-absent": "no priorities block"
+   },
+   "renders": {
+    "description": "none | strip (default): one picture per viewport of the visit over time",
+    "type": "string",
+    "enum": [
+     "none",
+     "strip"
+    ],
+    "default": "strip"
+   },
+   "overlays": {
+    "description": "shown (default) | hidden. Use hidden for a page that shows a cookie or consent banner, or a pop-up, over its content: the capture hides the page's cookie and consent banners and similar overlays by local page changes before and during the walk, so the visitors see the page's own design; nothing is clicked or accepted. A hidden capture is a capture of its own (reused only by hidden calls, with its own survey_id); with survey_id, leave overlays out to use the survey's own mode. Not with a page captured on your machine (local_survey_upload_id, or a survey_id made from one): close its banners there before you capture it. The answer then says overlays: hidden, with what was hidden per viewport. Values: shown: the page as it loads, overlays included (the default); hidden: the page's cookie and consent banners and similar overlays hidden by local page changes; nothing is clicked or accepted",
+    "type": "string",
+    "enum": [
+     "shown",
+     "hidden"
+    ],
+    "default": "shown",
+    "x-quality": {
+     "shown": "the page as it loads, overlays included (the default)",
+     "hidden": "the page's cookie and consent banners and similar overlays hidden by local page changes; nothing is clicked or accepted"
+    }
+   },
+   "answer": {
+    "description": "json (default) | text: the compact text answer the MCP tools give",
+    "type": "string",
+    "enum": [
+     "json",
+     "text"
+    ],
+    "default": "json"
+   }
+  },
+  "additionalProperties": false,
+  "allOf": [
+   {
+    "oneOf": [
+     {
+      "required": [
+       "url"
+      ]
+     },
+     {
+      "required": [
+       "survey_id"
+      ]
+     },
+     {
+      "required": [
+       "local_survey_upload_id"
+      ]
+     }
+    ]
+   },
+   {
+    "not": {
+     "required": [
+      "preset",
+      "dials"
+     ]
+    }
+   }
+  ]
+ }
+}

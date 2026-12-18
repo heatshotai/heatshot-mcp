@@ -1,0 +1,75 @@
+{
+  "name": "@heatshot/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "mcpName": "ai.heatshot/mcp",
+  "description": "Open-source thin MCP server for Heatshot: attention analysis and visit simulation for coding agents over the Heatshot HTTP API.",
+  "homepage": "https://heatshot.ai/docs/mcp/overview",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/heatshotai/heatshot-mcp.git",
+    "directory": "mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/heatshotai/heatshot-mcp/issues"
+  },
+  "keywords": [
+    "heatshot",
+    "mcp",
+    "model-context-protocol",
+    "ux",
+    "attention",
+    "design"
+  ],
+  "type": "module",
+  "bin": {
+    "heatshot": "dist/cli.js",
+    "heatshot-mcp": "dist/cli.js"
+  },
+  "exports": {
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "import": "./dist/server.js"
+    },
+    "./cli": "./dist/cli.js",
+    "./payments": {
+      "types": "./dist/payments/index.d.ts",
+      "import": "./dist/payments/index.js"
+    },
+    "./payments/adapter": {
+      "types": "./dist/payments/adapter.d.ts",
+      "import": "./dist/payments/adapter.js"
+    },
+    "./payments/mpp": {
+      "types": "./dist/payments/mpp.d.ts",
+      "import": "./dist/payments/mpp.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md",
+    "THIRD_PARTY_NOTICES.md",
+    "server.json"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test --test-concurrency=1 tests/*.test.mjs",
+    "start": "node dist/cli.js"
+  },
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.3.1"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.3.1",
+    "@types/node": "22.19.1",
+    "typescript": "5.9.3"
+  }
+}
