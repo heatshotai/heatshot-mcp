@@ -1,13 +1,10 @@
 # `@heatshotai/mcp` — Heatshot MCP server
 
-[![Heatshot MCP server on Glama](https://glama.ai/mcp/servers/heatshotai/heatshot-mcp/badge)](https://glama.ai/mcp/servers/heatshotai/heatshot-mcp)
-
 Open-source thin [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server for [Heatshot](https://heatshot.ai) — AI UX testing, attention heatmaps & design benchmarking via MCP and API (simulated desktop and mobile user visits, attention heatmaps, benchmarks across 614,000+ scored designs, real recorded-visit replays, and A/B variant comparisons).
 
 - **Docs & quickstart:** [heatshot.ai/docs/mcp/overview](https://heatshot.ai/docs/mcp/overview) · [heatshot.ai/docs/quickstart/mcp](https://heatshot.ai/docs/quickstart/mcp)
 - **Hosted endpoint:** `https://api.heatshot.ai/mcp`
 - **Official MCP Registry:** `ai.heatshot/mcp` ([registry.modelcontextprotocol.io](https://registry.modelcontextprotocol.io))
-- **Glama MCP Directory:** [glama.ai/mcp/servers/heatshotai/heatshot-mcp](https://glama.ai/mcp/servers/heatshotai/heatshot-mcp)
 - **Portable `design-loop` workflow skill (`agentskills.io`):** `npx skills add heatshotai/heatshot-docs --skill design-loop`
 - **CLI companion:** `npx @heatshotai/cli init` (non-interactive MCP setup, headless device login, `doctor`, `analyze`, `simulate`, and `credits`)
 - **Architecture:** All visual attention and visitor-simulation model inference, credit metering, and answer generation run server-side in the Heatshot API. This package is a self-contained TypeScript thin client covering MCP transport (stdio and stateless Streamable HTTP), tool schemas, local argument validation, and prompt definitions.
@@ -58,3 +55,5 @@ node dist/cli.js --http --port 8787                    # standalone Streamable H
 ## License
 
 MIT License — see [`LICENSE`](./LICENSE) and [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).
+
+Directory listing: [Glama MCP Directory](https://glama.ai/mcp/servers/heatshotai/heatshot-mcp).

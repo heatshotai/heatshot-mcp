@@ -3,7 +3,7 @@
   "name": "ai.heatshot/mcp",
   "title": "Heatshot",
   "description": "AI UX testing, attention heatmaps & design benchmarking via MCP and API.",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "websiteUrl": "https://heatshot.ai",
   "repository": {
     "url": "https://github.com/heatshotai/heatshot-mcp",
