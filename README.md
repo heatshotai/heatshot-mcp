@@ -1,6 +1,6 @@
 # Heatshot MCP Server & CLI
 
-Open-source [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server (`@heatshotai/mcp`) and cross-agent CLI (`@heatshotai/cli`) for [Heatshot](https://heatshot.ai) — AI UX testing, attention heatmaps & design benchmarking via MCP and API (simulated desktop and mobile user visits, attention heatmaps, benchmarks across 614,000+ scored designs, real recorded-visit replays, and A/B variant comparisons).
+Open-source [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server (`@heatshotai/mcp`) and cross-agent CLI (`@heatshotai/cli`) for [Heatshot](https://heatshot.ai) — AI UX testing, attention heatmaps & design benchmarking via MCP and API (simulated desktop and mobile user visits, attention heatmaps, benchmarks against selected best designs in category, real recorded-visit replays, and A/B variant comparisons).
 
 - **Documentation:** [heatshot.ai/docs/mcp/overview](https://heatshot.ai/docs/mcp/overview) · [MCP Quickstart](https://heatshot.ai/docs/quickstart/mcp)
 - **Hosted Streamable HTTP MCP endpoint:** `https://api.heatshot.ai/mcp`
@@ -67,6 +67,6 @@ All visual attention and visitor-simulation model inference, credit metering, an
 
 MIT License — see [`LICENSE`](./LICENSE) and [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).
 
-[![MCP Badge](https://lobehub.com/badge/mcp/heatshotai-heatshot-mcp)](https://lobehub.com/mcp/heatshotai-heatshot-mcp)
+Directory listings: [Glama MCP Directory](https://glama.ai/mcp/servers/heatshotai/heatshot-mcp) · [LobeHub MCP Marketplace](https://lobehub.com/mcp/heatshotai-heatshot-mcp/)
 
-Directory listing: [Glama MCP Directory](https://glama.ai/mcp/servers/heatshotai/heatshot-mcp).
+[![MCP Badge](https://lobehub.com/badge/mcp/heatshotai-heatshot-mcp)](https://lobehub.com/mcp/heatshotai-heatshot-mcp/)

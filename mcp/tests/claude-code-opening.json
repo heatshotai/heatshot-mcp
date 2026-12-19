@@ -139,6 +139,7 @@
    "get_inspiration",
    "send_feedback",
    "get_credits",
+   "step_simulation",
    "analyze_session",
    "open_upload",
    "import_file"

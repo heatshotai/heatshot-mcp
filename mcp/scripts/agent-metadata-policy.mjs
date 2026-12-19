@@ -5,7 +5,7 @@
 
 const WINDOW = '[^.!?]{0,180}?';
 const PRODUCT =
-  '\\bheatshot(?:_[a-z_]+)?\\b|\\b(?:analyze_image|analyze_url|simulate_visit|analyze_session|compare_variants|rank_preference|rescore_areas|get_findings|get_analysis|list_elements|get_report|submit_batch|get_job|get_inspiration|open_upload|import_file)\\b';
+  '\\bheatshot(?:_[a-z_]+)?\\b|\\b(?:analyze_image|analyze_url|simulate_visit|analyze_session|step_simulation|compare_variants|rank_preference|rescore_areas|get_findings|get_analysis|list_elements|get_report|submit_batch|get_job|get_inspiration|open_upload|import_file)\\b';
 const NATIVE_OR_BUILT_IN = '\\b(?:native|built[- ]in)\\b';
 const TOOL_REFERENCE =
   '(?:' + PRODUCT + '|\\b(?:this|the)\\s+(?:MCP\\s+)?tool\\b)';

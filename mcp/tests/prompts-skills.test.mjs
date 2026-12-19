@@ -72,5 +72,5 @@ test('the default server offers design-loop: capability, prompts/list, prompts/g
   const num = await rpc(url, 'prompts/get', { name, arguments: { goal: 3 } });
   assert.equal(num.body.error.code, -32602);
   const tools = await rpc(url, 'tools/list');
-  assert.equal(tools.body.result.tools.length, 18);                   // the tools are unchanged
+  assert.equal(tools.body.result.tools.length, 19);                   // the tools are unchanged
 });

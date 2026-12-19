@@ -359,6 +359,22 @@
       "default": null,
       "description": "Cookie/consent banners and pop-ups during capture: shown (the default) or hidden (hides banners and pop-ups by local page changes before and during the walk so visitors see the page's own design; nothing is clicked or accepted; leave out when reusing a survey_id to keep that survey's mode)."
      },
+     "survey_mode": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "dynamic",
+         "static"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Page capture mode: dynamic (the default: captures sparse scroll and dwell keyframes for animations, scroll-triggered reveals, and sticky or parallax motion) or static (fixed half-screen captures for pre-dynamic parity; leave out when reusing survey_id or local_survey_upload_id to inherit the capture's mode)."
+     },
      "renders": {
       "type": "string",
       "enum": [
@@ -1874,6 +1890,418 @@
    }
   },
   {
+   "name": "step_simulation",
+   "title": "Stepwise interactive UX simulation",
+   "description": "Runs a stepwise interactive UX simulation over multi-state web interfaces (tabs, pricing toggles, accordions, drawers, modals) or lets a calling agent step through a page as a simulated user under Heatshot's no-cheat human-eyes visibility gate. Use op 'open' to start a session with a persona, goal, declared branches, or safe-control exploration, op 'step' to submit a captured state frame (or take an in-place scroll, wait, or leave action on an existing state) and receive only the elements, read copy, and safe clickable controls that human eyes noticed by time t, op 'run_browser' to run server-side public-page interactive exploration on an open browser_run session, op 'status' to read the current snapshot, and op 'close' to cancel an open session. Free-browsing click metrics are exploratory with no calibrated margin (srd is null) and do not estimate conversion lift. Not for: a single non-interactive scroll visit (simulate_visit), one static screen or screenshot findings (analyze_url), sending a local file before passing its upload_id (open_upload), or a real recorded user session (analyze_session). Common mistakes: calling op 'step' or 'run_browser' without session_id from op 'open'; submitting unsafe form-submit or account-mutating controls (only safe UI controls marked safe true are eligible); expecting unseen, off-screen, or pre-reveal text before scrolling or dwelling (unseen content is strictly hidden until noticed). Returns compact text leading with measured visibility probabilities, read spans, visible safe actions, pacing hints, and filled next calls.",
+   "inputSchema": {
+    "properties": {
+     "op": {
+      "type": "string",
+      "enum": [
+       "open",
+       "step",
+       "run_browser",
+       "status",
+       "close"
+      ],
+      "description": "Session operation: open (start a new session), step (submit a state or take an agent action), run_browser (run server-side public-page interactive exploration for a browser_run session), status (read current snapshot), or close (cancel an open session)."
+     },
+     "session_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Session Id",
+      "description": "Interactive session identifier (ses_...) returned by op 'open'. Required for op 'step', 'run_browser', 'status', and 'close'."
+     },
+     "runner_kind": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "agent",
+         "cli",
+         "browser_run"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "For op 'open': agent (default, stepwise customer-agent UX mode), cli (local Playwright runner), or browser_run (public page fallback)."
+     },
+     "viewports": {
+      "anyOf": [
+       {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "desktop",
+          "mobile"
+         ]
+        },
+        "minItems": 1,
+        "maxItems": 2
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "For op 'open': [\"desktop\"] (default), [\"mobile\"], or both."
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Url",
+      "description": "For op 'open': optional starting page address (public http(s) when runner_kind is browser_run; localhost allowed for agent and cli)."
+     },
+     "goal": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Goal",
+      "description": "For op 'open': optional visitor task goal (1-300 chars) guiding goal-directed scent or stepwise UX testing."
+     },
+     "persona": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Persona",
+      "description": "For op 'open': optional visitor persona (1-300 chars) shaping dwell and scroll pacing in agent mode."
+     },
+     "branches": {
+      "anyOf": [
+       {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "maxLength": 200
+        },
+        "maxItems": 20
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "For op 'open': optional list of up to 20 declared control labels or selectors to explore (for example [\"Yearly billing\", \"Enterprise tab\"])."
+     },
+     "explore": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "none",
+         "safe_controls"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "For op 'open': none (default) or safe_controls to auto-discover top attended safe UI controls beyond declared branches."
+     },
+     "interaction_dials": {
+      "anyOf": [
+       {
+        "type": "object",
+        "additionalProperties": {
+         "type": "number"
+        }
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "For op 'open': optional map of numeric interaction parameters such as click_propensity, visibility_threshold, seen_threshold, read_threshold, or h_scent."
+     },
+     "max_states": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 20
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "For op 'open': maximum distinct state nodes in this session (1-20, default 12)."
+     },
+     "max_depth": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 3
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "For op 'open': maximum click depth from the root state (0-3, default 2)."
+     },
+     "state": {
+      "anyOf": [
+       {
+        "type": "object",
+        "description": "Captured UI state payload for op 'step': state_key, viewport, url_path, scroll_y, screen_w, screen_h, dom_elements, clickables, and either upload_id (from open_upload) or frame_webp_b64 for new states (both may be omitted for in-place wait, scroll, or leave steps on an existing state).",
+        "properties": {
+         "state_key": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Canonical state identifier (letters, digits, and _ . : -)."
+         },
+         "parent_key": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Parent state_key for child states after a click (omit for root state)."
+         },
+         "via_action": {
+          "type": "object",
+          "description": "Action descriptor {type, action_id?, selector?, text?, box_vp?} leading from parent_key."
+         },
+         "viewport": {
+          "type": "string",
+          "enum": [
+           "desktop",
+           "mobile"
+          ],
+          "description": "Viewport of this state: desktop or mobile."
+         },
+         "url_path": {
+          "type": "string",
+          "maxLength": 512,
+          "description": "Canonical URL pathname of the captured state (for example /pricing)."
+         },
+         "query": {
+          "anyOf": [
+           {
+            "type": "string",
+            "maxLength": 512
+           },
+           {
+            "type": "object"
+           }
+          ],
+          "description": "Optional allowlisted query parameters (tab, plan, billing, view, page, step)."
+         },
+         "scroll_y": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Vertical scroll offset in CSS pixels (0 or greater)."
+         },
+         "screen_w": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096,
+          "description": "Viewport width in CSS pixels."
+         },
+         "screen_h": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096,
+          "description": "Viewport height in CSS pixels."
+         },
+         "dom_elements": {
+          "type": "array",
+          "items": {
+           "type": "object"
+          },
+          "description": "Scrubbed DOM elements with id, tag, text, and box_vp or box."
+         },
+         "clickables": {
+          "type": "array",
+          "items": {
+           "type": "object"
+          },
+          "description": "Safe-classified clickable controls with action_id, role, text, box_vp, and boolean safe."
+         },
+         "anim_onsets": {
+          "type": "array",
+          "items": {
+           "type": "object"
+          },
+          "description": "Optional dynamic animation or reveal onset descriptors."
+         },
+         "hidden_ids": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "Optional element ids occluded at initial arrival before reveal."
+         },
+         "dwell_frames": {
+          "type": "array",
+          "items": {
+           "type": "object"
+          },
+          "description": "Optional dwell keyframes with dwell_t_s, upload_id or frame_webp_b64, hidden_ids, and rect_deltas."
+         },
+         "upload_id": {
+          "type": "string",
+          "description": "Upload identifier from open_upload for this state's frame."
+         },
+         "frame_webp_b64": {
+          "type": "string",
+          "description": "Inline base64 WebP, PNG, or JPEG frame (up to 3 MB decoded) when not using upload_id."
+         },
+         "volatile_mask_boxes": {
+          "type": "array",
+          "items": {
+           "type": "array",
+           "items": {
+            "type": "number"
+           },
+           "minItems": 4,
+           "maxItems": 4
+          },
+          "description": "Optional volatile-region boxes [x0, y0, x1, y1] masked from visual hashing."
+         },
+         "structural_aria_digest": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Optional structural ARIA state digest string."
+         },
+         "modal_signature": {
+          "type": "string",
+          "maxLength": 256,
+          "description": "Optional open modal or dialog signature string."
+         },
+         "dhash_64": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Optional 64-bit masked visual dHash hex string."
+         }
+        },
+        "required": [
+         "state_key",
+         "viewport",
+         "url_path",
+         "scroll_y",
+         "screen_w",
+         "screen_h",
+         "dom_elements",
+         "clickables"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Captured UI state payload for op 'step': state_key, viewport, url_path, scroll_y, screen_w, screen_h, dom_elements, clickables, and either upload_id (from open_upload) or frame_webp_b64 for new states (both may be omitted for in-place wait, scroll, or leave steps on an existing state)."
+     },
+     "action": {
+      "anyOf": [
+       {
+        "type": "object",
+        "description": "Stepwise user action for agent sessions: scroll, click, wait, or leave, with optional dwell_s, delta_px, scroll_y, action_id, selector, or reason.",
+        "properties": {
+         "type": {
+          "type": "string",
+          "enum": [
+           "scroll",
+           "click",
+           "wait",
+           "leave"
+          ],
+          "description": "User action kind: scroll, click, wait, or leave."
+         },
+         "dwell_s": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 30,
+          "description": "Dwell duration in seconds for this step (0-30)."
+         },
+         "delta_px": {
+          "type": "number",
+          "minimum": -20000,
+          "maximum": 20000,
+          "description": "Relative vertical scroll change in CSS pixels for scroll actions."
+         },
+         "scroll_y": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Absolute vertical scroll offset in CSS pixels for scroll actions."
+         },
+         "action_id": {
+          "type": "string",
+          "maxLength": 256,
+          "description": "Visible safe control action_id clicked in this step."
+         },
+         "selector": {
+          "type": "string",
+          "maxLength": 256,
+          "description": "Optional CSS selector of the visible safe control clicked."
+         },
+         "reason": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Short reason when action.type is leave."
+         }
+        },
+        "required": [
+         "type"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Stepwise user action for agent sessions: scroll, click, wait, or leave, with optional dwell_s, delta_px, scroll_y, action_id, selector, or reason."
+     }
+    },
+    "required": [
+     "op"
+    ],
+    "title": "step_simulationArguments",
+    "type": "object",
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Stepwise interactive UX simulation",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": true
+   }
+  },
+  {
    "name": "analyze_session",
    "title": "Read a real recorded visit",
    "description": "Reads a real recorded visit to a page: where the person most likely looked over time, what they saw and read, and where they hesitated, from a screen recording (mp4 or webm), a session replay with its events (rrweb JSON) or a PostHog session replay. Use it to tell never seen from seen but ignored on real traffic, and to check a simulated visit against a real one. A recording or replay file on this machine goes through open_upload first (then its upload_id comes here); a replay kept in PostHog comes through connector with the customer's own read-only key. Not for: a visit with no recording (simulate_visit simulates one on any public page); one still screen (analyze_image for a screenshot or upload, analyze_url for a live page). Common mistakes: a local file path instead of an upload_id from open_upload; a public video address (not taken: upload the recording, or use the connector); upload_id and connector together (give one); a web address as connector.host (it takes the region, us or eu); a still screenshot (analyze_image reads it). Limits in this version: an upload up to 25 MB, a recording read up to its first 10 minutes; on a screen recording priorities are matched by their visible words (read off the screen) or a box, and reading is not measured (it comes with a replay with events). Typed text in a recording is masked and key presses are used only as timing events; an upload follows the usual retention (readable 24 hours, deleted within 48 hours); a connector key is used for that one call and never stored or logged. Returns a job_id to poll with get_job; the finished answer has the same shape as simulate_visit's (per element: first seen, read share, gaze seconds; where the person hesitated), so the real and the simulated visit of the same page compare directly.",
@@ -2545,6 +2973,100 @@
      "present": false
     }
    }
+  ],
+  "step_simulation": [
+   {
+    "name": "step_simulation",
+    "arguments": {
+     "op": "run_browser",
+     "session_id": {
+      "$from": "resp.session_id"
+     }
+    },
+    "why": "Run server-side public-page interactive exploration on this browser_run session.",
+    "when": [
+     {
+      "path": "resp.status",
+      "equals": "open"
+     },
+     {
+      "path": "resp.runner_kind",
+      "equals": "browser_run"
+     }
+    ]
+   },
+   {
+    "name": "step_simulation",
+    "arguments": {
+     "op": "step",
+     "session_id": {
+      "$from": "resp.session_id"
+     }
+    },
+    "why": "Submit the next captured UI state or in-place scroll/wait/leave action under the human-eyes visibility gate.",
+    "when": [
+     {
+      "path": "resp.status",
+      "equals": "open"
+     },
+     {
+      "path": "resp.runner_kind",
+      "not_equals": "browser_run"
+     }
+    ]
+   },
+   {
+    "name": "step_simulation",
+    "arguments": {
+     "op": "step",
+     "session_id": {
+      "$from": "resp.session_id"
+     }
+    },
+    "why": "Submit the next captured UI state or in-place scroll/wait/leave action under the human-eyes visibility gate.",
+    "when": {
+     "path": "resp.status",
+     "equals": "need_states"
+    }
+   },
+   {
+    "name": "step_simulation",
+    "arguments": {
+     "op": "status",
+     "session_id": {
+      "$from": "resp.session_id"
+     }
+    },
+    "why": "Check the current session state count, pending branch requests, or latest visibility-filtered observation.",
+    "when": {
+     "path": "resp.status",
+     "equals": "need_states"
+    }
+   },
+   {
+    "name": "step_simulation",
+    "arguments": {
+     "op": "open",
+     "runner_kind": "agent"
+    },
+    "why": "Start a new stepwise interactive simulation session.",
+    "when": {
+     "path": "resp.status",
+     "equals": "done"
+    }
+   },
+   {
+    "name": "step_simulation",
+    "arguments": {
+     "op": "open",
+     "runner_kind": "agent"
+    },
+    "why": "Start a new stepwise interactive simulation session.",
+    "when": {
+     "path": "resp.status",
+     "equals": "cancelled"
+    }
+   }
   ]
  },
  "heavyPaths": [
@@ -2557,7 +3079,9 @@
   "^/v1/internal/viewport$",
   "^/v1/health$",
   "^/v1/debug/browser\\-location$",
-  "^/v1/simulate/attention\\-over\\-time$"
+  "^/v1/simulate/attention\\-over\\-time$",
+  "^/v1/sessions/[^/]+/states$",
+  "^/v1/sessions/[^/]+/run$"
  ],
  "visit_compare": {
   "jobs": {
@@ -2928,6 +3452,7 @@
      "max_seconds": "Max visit seconds, 10-300 (default 300).",
      "page_type": "auto (default) or page kind (landing, article, docs, app, product...).",
      "overlays": "Cookie banners: shown (default) or hidden.",
+     "survey_mode": "Capture mode: dynamic (default) or static (omit to inherit capture mode).",
      "renders": "strip (default, <=2; overlay alias) or none.",
      "detail": "concise (default) or detailed.",
      "fresh": "true to re-capture instead of reusing 24 h cache."

@@ -10,7 +10,7 @@ import type { ApiClient } from './api.js';
 import listing from './listing.json' with { type: 'json' };
 import { type NextCall, type NextRule, nextCalls } from './next.js';
 import type { Content, ContentResult } from './runtime.js';
-import { simulateVisitCall } from './tools_sim.js';
+import { simulateVisitCall, stepSimulationCall } from './tools_sim.js';
 import { compareVisits, isVisitCall } from './tools_visit_compare.js';
 import { analyzeSession } from './tools_session.js';
 
@@ -257,6 +257,8 @@ export function createCalls(rules: Record<string, NextRule[]> = RULES): Record<s
     import_file: async (a, api) => json(await api.requestRaw('POST', '/v1/uploads/import', { file: a.file }), 'import_file', a),
 
     analyze_session: analyzeSession,        // S-173: its checks and its call (tools_session.ts)
+
+    step_simulation: (a, api) => stepSimulationCall(a, api, rules.step_simulation ?? []),  // E-020 S-258
   };
 }
 

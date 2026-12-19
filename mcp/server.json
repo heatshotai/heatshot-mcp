@@ -3,7 +3,7 @@
   "name": "ai.heatshot/mcp",
   "title": "Heatshot",
   "description": "AI UX testing, attention heatmaps & design benchmarking via MCP and API.",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "websiteUrl": "https://heatshot.ai",
   "repository": {
     "url": "https://github.com/heatshotai/heatshot-mcp",
@@ -36,7 +36,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@heatshotai/mcp",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"

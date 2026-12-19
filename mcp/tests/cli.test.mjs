@@ -353,7 +353,7 @@ test('stdio MCP server allows credential-free introspection and refuses tools/ca
 
     const tools = await sendAndRead(2, 'tools/list');
     assert.equal(tools.error, undefined);
-    assert.equal(tools.result.tools.length, 18);
+    assert.equal(tools.result.tools.length, 19);
     assert.ok(tools.result.tools.some((t) => t.name === 'simulate_visit'));
     assert.ok(tools.result.tools.some((t) => t.name === 'analyze_url'));
     assert.ok(tools.result.tools.some((t) => t.name === 'get_credits'));

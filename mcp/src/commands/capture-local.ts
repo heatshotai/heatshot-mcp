@@ -6,8 +6,9 @@
  * E-030 merges and integrates seamlessly once E-030's `registry.ts` dynamically imports `./capture-local.js`.
  */
 
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -281,6 +282,290 @@ async function resolveApiBaseUrl(
   const stored = readFallbackCredentials(env);
   if (stored?.api_url) return validateApiUrl(stored.api_url, 'stored API URL');
   return DEFAULT_API_URL;
+}
+
+export const CHROME_LAUNCH_ARGS: readonly string[] = [
+  '--hide-scrollbars',
+  '--mute-audio',
+  '--disable-dev-shm-usage',
+  '--disable-threaded-animation',
+  '--autoplay-policy=no-user-gesture-required',
+];
+
+export const NO_SANDBOX_LAUNCH_ARGS: readonly string[] = ['--no-sandbox', '--disable-setuid-sandbox'];
+
+const SANDBOX_LAUNCH_ERROR_RE =
+  /no usable sandbox|clone_newuser|setuid|suid_sandbox|chrome_sandbox|operation not permitted|failed to move to new namespace|user\s*namespaces?|zygote_host_impl_linux|zygote.*failed|running as root without --no-sandbox|namespace.*sandbox|landlock/i;
+
+export class LocalCaptureError extends Error {
+  readonly code: string;
+  readonly fix?: string;
+
+  constructor(code: string, message: string, fix?: string) {
+    super(message);
+    this.name = 'LocalCaptureError';
+    this.code = code;
+    this.fix = fix;
+  }
+}
+
+export function isSandboxLaunchError(err: unknown): boolean {
+  const msg = String((err && typeof err === 'object' && 'message' in err ? (err as Error).message : err) || '');
+  return SANDBOX_LAUNCH_ERROR_RE.test(msg);
+}
+
+/**
+ * Resolve `playwright-core` (or `playwright`) from `$PLAYWRIGHT_CORE`, local `node_modules`,
+ * npm global root, or `$HOME/.local/lib/node_modules`, matching `capture-survey.mjs`.
+ */
+export function resolvePlaywrightCore(opts: {
+  env?: NodeJS.ProcessEnv;
+  cwd?: string;
+  npmGlobalRoot?: string;
+  load?: (id: string) => any;
+} = {}): any {
+  const env = opts.env ?? process.env;
+  const cwd = opts.cwd ?? process.cwd();
+  const req = createRequire(import.meta.url);
+  const load = opts.load ?? ((id: string) => req(id));
+  const tries: Array<string | undefined> = [
+    env.PLAYWRIGHT_CORE,
+    'playwright-core',
+    'playwright',
+    path.join(cwd, 'node_modules/playwright-core'),
+    path.join(cwd, 'node_modules/playwright'),
+  ];
+  if (typeof opts.npmGlobalRoot === 'string') {
+    if (opts.npmGlobalRoot) {
+      tries.push(
+        path.join(opts.npmGlobalRoot, 'playwright-core'),
+        path.join(opts.npmGlobalRoot, 'playwright'),
+      );
+    }
+  } else {
+    try {
+      const g = execFileSync('npm', ['root', '-g'], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim();
+      if (g) {
+        tries.push(path.join(g, 'playwright-core'), path.join(g, 'playwright'));
+      }
+    } catch {
+      // ignore npm lookup failure
+    }
+  }
+  if (env.HOME) {
+    tries.push(path.join(env.HOME, '.local/lib/node_modules/playwright-core'));
+  }
+  for (const t of tries) {
+    if (!t) continue;
+    try {
+      return load(t);
+    } catch {
+      // try next
+    }
+  }
+  throw new LocalCaptureError(
+    'playwright_missing',
+    'playwright-core is not installed or could not be resolved.',
+    'Install Playwright and Chromium: npm i -g playwright-core && npx playwright-core install chromium (or set PLAYWRIGHT_CORE to an existing playwright-core directory).',
+  );
+}
+
+/**
+ * Launch headless Chromium with automatic Linux `--no-sandbox` retry when container
+ * user-namespace/SUID/Landlock sandboxing blocks startup (shared with `capture-survey.mjs`).
+ */
+export async function launchChromiumWithFallback(
+  chromium: { launch(opts: Record<string, unknown>): Promise<any> },
+  opts: {
+    platform?: NodeJS.Platform;
+    args?: readonly string[];
+    log?: ((msg: string) => void) | null;
+  } = {},
+): Promise<{ browser: any; sandbox_fallback: boolean }> {
+  const platform = opts.platform ?? process.platform;
+  const baseArgs = [...(opts.args ?? CHROME_LAUNCH_ARGS)];
+  const errors: unknown[] = [];
+  for (const channelOpt of [{ channel: 'chrome' }, {}]) {
+    try {
+      const browser = await chromium.launch({ ...channelOpt, headless: true, args: baseArgs });
+      return { browser, sandbox_fallback: false };
+    } catch (e) {
+      errors.push(e);
+    }
+  }
+  const firstLine = (e: unknown) =>
+    String((e && typeof e === 'object' && 'message' in e ? (e as Error).message : e) || 'unknown error').split('\n')[0];
+
+  if (platform === 'linux' && errors.some(isSandboxLaunchError)) {
+    const retryArgs = [...baseArgs, ...NO_SANDBOX_LAUNCH_ARGS];
+    let lastRetry: unknown = null;
+    for (const channelOpt of [{ channel: 'chrome' }, {}]) {
+      try {
+        const browser = await chromium.launch({ ...channelOpt, headless: true, args: retryArgs });
+        if (opts.log) opts.log('browser launched with --no-sandbox fallback');
+        return { browser, sandbox_fallback: true };
+      } catch (e) {
+        lastRetry = e;
+      }
+    }
+    throw new LocalCaptureError(
+      'sandbox_launch_failed',
+      `Chromium failed to launch even after --no-sandbox retry: ${firstLine(lastRetry)}`,
+      'Install Chromium and its system libraries: npx playwright-core install chromium && npx playwright-core install-deps chromium (or install Google Chrome).',
+    );
+  }
+  const last = errors[errors.length - 1];
+  throw new LocalCaptureError(
+    'browser_missing',
+    `No browser could be started: ${firstLine(last)}`,
+    'Install Chromium for Playwright: npx playwright-core install chromium (or install Google Chrome).',
+  );
+}
+
+/**
+ * Create a private `0o700` scratch directory under `${TMPDIR:-os.tmpdir()}/heatshot-*`
+ * so local captures and runners never leave files in CWD.
+ */
+export function createHeatshotScratchDir(env: NodeJS.ProcessEnv = process.env): string {
+  const tmpRoot = path.resolve((env.TMPDIR && env.TMPDIR.trim()) || os.tmpdir());
+  fs.mkdirSync(tmpRoot, { recursive: true });
+  const scratchDir = fs.mkdtempSync(path.join(tmpRoot, 'heatshot-'));
+  try {
+    fs.chmodSync(scratchDir, 0o700);
+  } catch {
+    // best-effort on platforms without POSIX chmod
+  }
+  return scratchDir;
+}
+
+/**
+ * Remove a private scratch directory cleanly (best-effort, recursive).
+ */
+export function cleanupHeatshotScratchDir(scratchDir: string | null | undefined): boolean {
+  if (!scratchDir) return true;
+  try {
+    fs.rmSync(scratchDir, { recursive: true, force: true });
+    return !fs.existsSync(scratchDir);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Record user-supplied `--header` values (including individual Cookie pairs) into `extraSecrets`
+ * so HI-148 redaction scrubs them from stdout, stderr, and JSON output.
+ */
+export function recordSecretHeaderValues(extraSecrets: string[], headers: readonly string[]): void {
+  for (const h of headers) {
+    const idx = h.indexOf(':');
+    if (idx !== -1) {
+      const hName = h.slice(0, idx).trim().toLowerCase();
+      const hv = h.slice(idx + 1).trim();
+      recordSecretValue(extraSecrets, hv);
+      if (hName === 'cookie') {
+        for (const pair of hv.split(';')) {
+          const eq = pair.indexOf('=');
+          if (eq !== -1) recordSecretValue(extraSecrets, pair.slice(eq + 1).trim());
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Best-effort parse a Playwright `--storage-state` JSON file and register all non-empty
+ * `cookies[].value` and `origins[].localStorage[].value` entries in `extraSecrets` so
+ * `redactSecrets` scrubs them everywhere (HI-148).
+ */
+export function recordStorageStateSecrets(
+  extraSecrets: string[],
+  storageStatePath: string | undefined | null,
+): void {
+  if (!storageStatePath || typeof storageStatePath !== 'string') return;
+  let parsed: unknown;
+  try {
+    const raw = fs.readFileSync(storageStatePath, 'utf8');
+    parsed = JSON.parse(raw);
+  } catch {
+    return;
+  }
+  if (!parsed || typeof parsed !== 'object') return;
+  const obj = parsed as Record<string, unknown>;
+  if (Array.isArray(obj.cookies)) {
+    for (const cookie of obj.cookies) {
+      if (cookie && typeof cookie === 'object') {
+        const val = (cookie as Record<string, unknown>).value;
+        if (typeof val === 'string') recordSecretValue(extraSecrets, val);
+      }
+    }
+  }
+  if (Array.isArray(obj.origins)) {
+    for (const origin of obj.origins) {
+      if (!origin || typeof origin !== 'object') continue;
+      const ls = (origin as Record<string, unknown>).localStorage;
+      if (!Array.isArray(ls)) continue;
+      for (const item of ls) {
+        if (item && typeof item === 'object') {
+          const val = (item as Record<string, unknown>).value;
+          if (typeof val === 'string') recordSecretValue(extraSecrets, val);
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Parse repeated `--header 'Name: Value'` flags into a header map, failing closed on bad syntax.
+ */
+export function parseHeaderFlags(headers: readonly string[]): {
+  headers?: Record<string, string>;
+  error?: CliJsonError;
+} {
+  const out: Record<string, string> = {};
+  for (const h of headers) {
+    const m = /^([^:\s]+)\s*:\s*(.*)$/.exec(h);
+    if (!m) {
+      return {
+        error: {
+          code: 'invalid_args',
+          message: `--header must use 'Name: value' format.`,
+          fix: `Example: --header 'X-Preview-Auth: secret'`,
+        },
+      };
+    }
+    const name = m[1].trim();
+    const val = m[2].trim();
+    if (/[\r\n\0]/.test(name) || /[\r\n\0]/.test(val)) {
+      return {
+        error: {
+          code: 'invalid_args',
+          message: `--header must not contain control or newline characters.`,
+          fix: `Provide a single-line 'Name: value' header.`,
+        },
+      };
+    }
+    out[name] = val;
+  }
+  return { headers: out };
+}
+
+/**
+ * Resolve `render/play_clock.js` when running inside the Heatshot repo (optional for standalone npm builds).
+ */
+export function resolvePlayClockPath(cwd: string): string | null {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    path.resolve(here, '../../../render/play_clock.js'),
+    path.resolve(here, '../../render/play_clock.js'),
+    path.resolve(cwd, 'render/play_clock.js'),
+  ];
+  for (const c of candidates) {
+    if (fs.existsSync(c)) return c;
+  }
+  return null;
 }
 
 export function resolveCaptureScriptPath(env: NodeJS.ProcessEnv, cwd: string): string | null {
@@ -675,20 +960,7 @@ export const captureLocalCommand: CliCommand = {
     const p = parsedRes.parsed!;
 
     // Track user-supplied sensitive header values (full + bare token) and put-url immediately so they are never echoed
-    for (const h of p.headers) {
-      const idx = h.indexOf(':');
-      if (idx !== -1) {
-        const hName = h.slice(0, idx).trim().toLowerCase();
-        const hv = h.slice(idx + 1).trim();
-        recordSecretValue(extraSecrets, hv);
-        if (hName === 'cookie') {
-          for (const pair of hv.split(';')) {
-            const eq = pair.indexOf('=');
-            if (eq !== -1) recordSecretValue(extraSecrets, pair.slice(eq + 1).trim());
-          }
-        }
-      }
-    }
+    recordSecretHeaderValues(extraSecrets, p.headers);
     if (p.putUrl) extraSecrets.push(p.putUrl);
 
     if (p.help) {
@@ -760,6 +1032,7 @@ export const captureLocalCommand: CliCommand = {
           2,
         );
       }
+      recordStorageStateSecrets(extraSecrets, resolvedStorageState);
     }
 
     // Validate target URL or local file
@@ -1029,15 +1302,8 @@ export const captureLocalCommand: CliCommand = {
     }
 
     // Write signed upload_url into a private 0700 temp dir (0600 file), never touching CWD
-    const tmpRoot = path.resolve((ctx.env.TMPDIR && ctx.env.TMPDIR.trim()) || os.tmpdir());
-    fs.mkdirSync(tmpRoot, { recursive: true });
-    const scratchDir = fs.mkdtempSync(path.join(tmpRoot, 'heatshot-'));
+    const scratchDir = createHeatshotScratchDir(ctx.env);
     try {
-      try {
-        fs.chmodSync(scratchDir, 0o700);
-      } catch {
-        // best-effort
-      }
       const urlFile = path.join(scratchDir, 'upload-url.txt');
       const fd = fs.openSync(urlFile, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL, 0o600);
       try {
@@ -1202,11 +1468,7 @@ export const captureLocalCommand: CliCommand = {
       }
       return 0;
     } finally {
-      try {
-        fs.rmSync(scratchDir, { recursive: true, force: true });
-      } catch {
-        // best-effort cleanup
-      }
+      cleanupHeatshotScratchDir(scratchDir);
     }
   },
 };

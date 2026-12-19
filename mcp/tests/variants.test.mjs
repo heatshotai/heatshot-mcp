@@ -568,12 +568,12 @@ test('E-031 S-058: /mcp/core, ?profile=core, X-Heatshot-Mcp-Profile, fail-closed
     assert.ok(JSON.stringify(tools).length <= 20_000, path);
   }
 
-  // Agreeing ?profile=full + X-Heatshot-Mcp-Profile: full returns full 18 tools
+  // Agreeing ?profile=full + X-Heatshot-Mcp-Profile: full returns full 19 tools
   const fullAgree = await rpcReq(`${base}/mcp?profile=full`, 'tools/list', undefined, {
     extraHeaders: { 'X-Heatshot-Mcp-Profile': 'full' },
   });
   assert.equal(fullAgree.status, 200);
-  assert.equal(fullAgree.body.result.tools.length, 18);
+  assert.equal(fullAgree.body.result.tools.length, 19);
 
   // Fail closed on invalid/blank/conflicting profiles (including /mcp/core + X-Heatshot-Mcp-Profile: full
   // and ?profile= + disagreeing/invalid X-Heatshot-Mcp-Profile header everywhere)

@@ -1,6 +1,6 @@
 {
   "name": "@heatshotai/mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": false,
   "mcpName": "ai.heatshot/mcp",
   "description": "Open-source thin MCP server for Heatshot: attention analysis and visit simulation for coding agents over the Heatshot HTTP API.",

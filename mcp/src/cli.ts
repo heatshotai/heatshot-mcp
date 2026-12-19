@@ -38,10 +38,10 @@ function loadPackageInfo(): { name: string; version: string } {
     const parsed = JSON.parse(raw) as { name?: string; version?: string };
     return {
       name: typeof parsed.name === 'string' ? parsed.name : '@heatshotai/mcp',
-      version: typeof parsed.version === 'string' ? parsed.version : '0.1.0',
+      version: typeof parsed.version === 'string' ? parsed.version : '0.1.1',
     };
   } catch {
-    return { name: '@heatshotai/mcp', version: '0.1.0' };
+    return { name: '@heatshotai/mcp', version: '0.1.1' };
   }
 }
 

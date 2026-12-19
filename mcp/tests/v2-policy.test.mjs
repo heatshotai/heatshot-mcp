@@ -155,8 +155,8 @@ test('live router serves v2 instructions, descriptions, params, and next_calls o
 
   const toolsV1 = (await rpc(`${base}/mcp`, 'tools/list')).body.result.tools;
   const toolsV2 = (await rpc(`${base}/mcp/v2`, 'tools/list')).body.result.tools;
-  assert.equal(toolsV1.length, 18);
-  assert.equal(toolsV2.length, 18);
+  assert.equal(toolsV1.length, 19);
+  assert.equal(toolsV2.length, 19);
 
   const aiV1 = toolsV1.find((x) => x.name === 'analyze_image');
   const aiV2 = toolsV2.find((x) => x.name === 'analyze_image');

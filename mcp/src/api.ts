@@ -92,12 +92,12 @@ export class ApiClient {
     this.#shape = args ? Object.entries(argumentShape(args)).map(([k, t]) => `${k}:${t}`).join(',') : undefined;
   }
 
-  async request(method: 'GET' | 'POST', path: string, body?: unknown, query?: Record<string, unknown>): Promise<any> {
+  async request(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown, query?: Record<string, unknown>): Promise<any> {
     return (await this.requestRaw(method, path, body, query)).data;
   }
 
   /** The answer's body text exactly as the API sent it (relayed unchanged by the JSON tools), and its parsed value. */
-  async requestRaw(method: 'GET' | 'POST', path: string, body?: unknown, query?: Record<string, unknown>): Promise<{ text: string; data: any }> {
+  async requestRaw(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown, query?: Record<string, unknown>): Promise<{ text: string; data: any }> {
     const url = new URL(baseFor(path, this.base, this.#lightBase) + path);
     for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
     const headers: Record<string, string> = { accept: 'application/json' };

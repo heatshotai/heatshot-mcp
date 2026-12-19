@@ -15,6 +15,7 @@
  */
 
 import type { ApiClient } from './api.js';
+import { type NextCall, type NextRule, nextCalls } from './next.js';
 import { type Content, type ContentResult, UserError } from './runtime.js';
 
 type Args = Record<string, any>;
@@ -78,6 +79,7 @@ export function normalizeSimulateVisitArgs(args: Args): Args {
   if (args.max_seconds !== undefined && args.max_seconds !== null) out.max_seconds = args.max_seconds;
   if (args.page_type) out.page_type = args.page_type;
   if (args.overlays) out.overlays = args.overlays;
+  if (args.survey_mode) out.survey_mode = args.survey_mode;
 
   const rawRenders = args.renders ?? 'strip';
   out.renders = rawRenders === 'overlay' ? 'strip' : rawRenders;
@@ -238,4 +240,266 @@ export async function simulateVisitCall(
 
   // Exceeded inline poll window: return clean job-status answer with get_job next call.
   return rawJobFallback(latest.data);
+}
+
+const STEP_SESSION_ID_RE = /^ses_[0-9]{24}$/;
+
+/** Format a DDR-010 text-first answer from a `/v1/sessions/*` JSON payload (strict no-cheat: reads ONLY the
+ * visibility-filtered observation/summary returned by the API, never raw DOM or unseen clickables). */
+function formatStepSimulationText(
+  resp: Record<string, any>,
+  op: string,
+  calls: NextCall[]
+): string {
+  const sid = String(resp.session_id ?? '');
+  const status = String(resp.status ?? 'open');
+  const lines: string[] = [];
+
+  if (op === 'open') {
+    const vps = Array.isArray(resp.viewports) ? resp.viewports.join(', ') : 'desktop';
+    const rk = String(resp.runner_kind ?? 'agent');
+    lines.push(
+      `Interactive session ${sid} opened (${rk}, viewports: ${vps}, status: ${status}, safety: ${resp.safety_mode ?? 'safe_ui_only'}).`
+    );
+    if (resp.state_budget && typeof resp.state_budget === 'object') {
+      const sb = resp.state_budget as Record<string, any>;
+      lines.push(
+        `State caps: up to ${sb.max_states ?? 12} states, depth ${sb.max_depth ?? 2}, ${sb.max_onnx_frames ?? 60} scored frames.`
+      );
+    }
+  } else if (op === 'run_browser') {
+    const vps = Array.isArray(resp.viewports) ? resp.viewports.join(', ') : 'desktop';
+    const sb = (resp.state_budget && typeof resp.state_budget === 'object' ? resp.state_budget : {}) as Record<string, any>;
+    const statesN = Number(resp.states_captured ?? sb.states_used ?? resp.states_submitted ?? 0);
+    const blockedN = Array.isArray(resp.blocked_mutations) ? resp.blocked_mutations.length : 0;
+    const stopped = String(resp.stopped_reason ?? status);
+    const unexp = Math.round(Number(resp.unexplored_branch_mass ?? 0) * 10000) / 10000;
+    lines.push(
+      `Browser interactive exploration ${sid} finished (status: ${status}, stopped_reason: ${stopped}, viewports: ${vps}, safety: ${resp.safety_mode ?? 'safe_ui_only'}).`
+    );
+    lines.push(`States captured: ${statesN}, blocked mutations: ${blockedN}, unexplored_branch_mass: ${unexp}.`);
+    if (resp.summary && typeof resp.summary === 'object') {
+      const s = resp.summary as Record<string, any>;
+      const idPart = resp.simulation_id ? `${resp.simulation_id}, ` : '';
+      lines.push(
+        `Summary (${idPart}mode=${s.policy_mode ?? 'exploratory'}, calibration=${s.calibration ?? 'exploratory'}, exploratory, no calibrated SRD): ` +
+          `${s.states_captured ?? statesN} states, unexplored_branch_mass=${s.unexplored_branch_mass ?? unexp}.`
+      );
+      const branches = Array.isArray(s.branches) ? s.branches : Array.isArray(s.top_branches) ? s.top_branches : [];
+      if (branches.length > 0) {
+        lines.push('Top branch findings:');
+        for (const b of branches.slice(0, 5)) {
+          if (b && typeof b === 'object') {
+            const lbl = b.label ?? b.action_id ?? b.state_key ?? 'branch';
+            const share = b.visit_share ?? b.click_share ?? b.priority_mass;
+            lines.push(
+              share !== undefined && share !== null
+                ? `  - ${lbl} (exploratory share ${Math.round(Number(share) * 100)}%)`
+                : `  - ${lbl}`
+            );
+          }
+        }
+      }
+    } else {
+      lines.push('Calibration: exploratory (no calibrated SRD; does not estimate conversion lift).');
+    }
+  } else if (op === 'close' || status === 'cancelled') {
+    lines.push(`Interactive session ${sid} cancelled (status: ${status}).`);
+  } else {
+    const obs = (resp.observation ?? resp.last_observation) as Record<string, any> | undefined;
+    const sk = String(resp.state_key ?? obs?.state_key ?? 'root');
+    lines.push(`Session ${sid} (${status}) at state ${sk}.`);
+    if (obs && typeof obs === 'object' && obs.mode === 'agent_stepwise') {
+      lines.push(
+        `Step ${obs.step_index ?? 1}: t=${obs.elapsed_s ?? 0}s, scroll_y=${obs.scroll_y ?? 0}px, active_kf=${obs.active_kf ?? 0} ` +
+          `(seen>=${obs.seen_threshold ?? 0.15}, read>=${obs.read_threshold ?? 0.25}).`
+      );
+      const visEls = Array.isArray(obs.visible_elements) ? obs.visible_elements : [];
+      if (visEls.length > 0) {
+        lines.push(`Visible elements noticed (${visEls.length}):`);
+        for (const el of visEls.slice(0, 10)) {
+          const sp = Math.round(Number(el.seen_prob ?? 0) * 100);
+          const rp = Math.round(Number(el.read_prob ?? 0) * 100);
+          const snippet = el.text
+            ? `"${el.text}" (read)`
+            : el.glimpsed_label
+              ? `"${el.glimpsed_label}" (glimpsed, unread)`
+              : '(noticed, text unread)';
+          lines.push(`  - ${el.id} [${el.tag ?? el.role ?? 'el'}]: seen ${sp}%, read ${rp}% — ${snippet}`);
+        }
+      } else {
+        lines.push('Visible elements noticed: none yet above threshold.');
+      }
+      const visActs = Array.isArray(obs.visible_actions) ? obs.visible_actions : [];
+      if (visActs.length > 0) {
+        lines.push(`Visible safe actions (${visActs.length}):`);
+        for (const act of visActs.slice(0, 8)) {
+          const sp = Math.round(Number(act.seen_prob ?? 0) * 100);
+          const lbl = act.label ?? act.action_id;
+          lines.push(`  - ${act.action_id} [${act.role ?? 'button'}]: "${lbl}" (seen ${sp}%)`);
+        }
+      } else {
+        lines.push('Visible safe actions: none noticed yet.');
+      }
+      if (obs.goal_progress_hint && typeof obs.goal_progress_hint === 'object') {
+        lines.push(`Goal progress: ${obs.goal_progress_hint.status ?? 'searching'}.`);
+      }
+      if (obs.pacing_hint && typeof obs.pacing_hint === 'object') {
+        lines.push(
+          `Pacing hint: ${obs.pacing_hint.suggested_action ?? 'wait'} ` +
+            `(dwell ${obs.pacing_hint.suggested_dwell_s ?? 1}s, p_leave ${obs.pacing_hint.p_leave_next_step ?? 0}).`
+        );
+      }
+      lines.push('Unseen, off-screen, and pre-reveal elements remain hidden.');
+    } else if (obs && typeof obs === 'object') {
+      const nTop = Array.isArray(obs.top_elements) ? obs.top_elements.length : 0;
+      const nClk = Array.isArray(obs.visible_clickables) ? obs.visible_clickables.length : 0;
+      lines.push(`Observed ${nTop} top elements and ${nClk} clickables.`);
+    }
+
+    const reqs = Array.isArray(resp.requests) ? resp.requests : [];
+    if (reqs.length > 0) {
+      lines.push(`Pending branch requests (${reqs.length}):`);
+      for (const req of reqs.slice(0, 6)) {
+        const ta = req?.target_action ?? {};
+        lines.push(`  - from ${req.from_state} click ${ta.action_id} "${ta.text ?? ''}" (mass ${req.priority_mass ?? 0})`);
+      }
+    }
+
+    if (resp.summary && typeof resp.summary === 'object') {
+      const s = resp.summary as Record<string, any>;
+      const idPart = resp.simulation_id ? `${resp.simulation_id}, ` : '';
+      lines.push(
+        `Summary (${idPart}mode=${s.policy_mode ?? 'exploratory'}, ` +
+          `calibration=${s.calibration ?? 'exploratory'}, exploratory, no calibrated SRD): ` +
+          `${s.states_captured ?? 0} states, unexplored_branch_mass=${s.unexplored_branch_mass ?? 0}.`
+      );
+    }
+  }
+
+  if (calls.length > 0) {
+    lines.push('Next:');
+    for (const c of calls) {
+      lines.push(`- ${c.name} ${JSON.stringify(c.arguments)}: ${c.why}`);
+    }
+  }
+  return lines.join('\n');
+}
+
+/** Execute the `step_simulation` MCP tool (E-020 S-258) over `/v1/sessions/*`. */
+export async function stepSimulationCall(
+  args: Args,
+  api: ApiClient,
+  rules: NextRule[] = []
+): Promise<ContentResult> {
+  const op = typeof args.op === 'string' ? args.op : '';
+  let data: Record<string, any>;
+
+  if (op === 'open') {
+    const body: Args = { runner_kind: args.runner_kind ?? 'agent' };
+    for (const k of [
+      'viewports',
+      'url',
+      'goal',
+      'persona',
+      'branches',
+      'explore',
+      'interaction_dials',
+      'max_states',
+      'max_depth',
+    ]) {
+      if (args[k] !== undefined && args[k] !== null) body[k] = args[k];
+    }
+    data = (await api.requestRaw('POST', '/v1/sessions', body)).data;
+  } else if (op === 'step') {
+    const sid = typeof args.session_id === 'string' ? args.session_id : '';
+    if (!STEP_SESSION_ID_RE.test(sid)) {
+      throw new UserError(
+        'bad_arguments: step_simulation op "step" requires a valid session_id from op "open".\n' +
+          'Fix: step_simulation {"op": "open", "runner_kind": "agent"}\n' +
+          'Repeating this call unchanged will not help.'
+      );
+    }
+    if (!args.state || typeof args.state !== 'object' || Array.isArray(args.state)) {
+      throw new UserError(
+        'bad_arguments: step_simulation op "step" requires a state object.\n' +
+          'Fix: pass state {state_key, viewport, url_path, scroll_y, screen_w, screen_h, dom_elements, clickables}.\n' +
+          'Repeating this call unchanged will not help.'
+      );
+    }
+    const body: Args = { ...(args.state as Args) };
+    if (args.action !== undefined && args.action !== null && body.action === undefined) {
+      body.action = args.action;
+    }
+    data = (await api.requestRaw('POST', `/v1/sessions/${encodeURIComponent(sid)}/states`, body)).data;
+  } else if (op === 'run_browser') {
+    const sid = typeof args.session_id === 'string' ? args.session_id : '';
+    if (!STEP_SESSION_ID_RE.test(sid)) {
+      throw new UserError(
+        'bad_arguments: step_simulation op "run_browser" requires a valid session_id from op "open".\n' +
+          'Fix: step_simulation {"op": "open", "runner_kind": "browser_run", "url": "https://..."}\n' +
+          'Repeating this call unchanged will not help.'
+      );
+    }
+    data = (await api.requestRaw('POST', `/v1/sessions/${encodeURIComponent(sid)}/run`, {})).data;
+  } else if (op === 'status') {
+    const sid = typeof args.session_id === 'string' ? args.session_id : '';
+    if (!STEP_SESSION_ID_RE.test(sid)) {
+      throw new UserError(
+        'bad_arguments: step_simulation op "status" requires a valid session_id.\n' +
+          'Fix: step_simulation {"op": "open", "runner_kind": "agent"}\n' +
+          'Repeating this call unchanged will not help.'
+      );
+    }
+    data = (await api.requestRaw('GET', `/v1/sessions/${encodeURIComponent(sid)}`)).data;
+  } else if (op === 'close') {
+    const sid = typeof args.session_id === 'string' ? args.session_id : '';
+    if (!STEP_SESSION_ID_RE.test(sid)) {
+      throw new UserError(
+        'bad_arguments: step_simulation op "close" requires a valid session_id.\n' +
+          'Fix: step_simulation {"op": "open", "runner_kind": "agent"}\n' +
+          'Repeating this call unchanged will not help.'
+      );
+    }
+    data = (await api.requestRaw('DELETE', `/v1/sessions/${encodeURIComponent(sid)}`)).data;
+  } else {
+    throw new UserError(
+      `bad_arguments: step_simulation requires op ("open", "step", "run_browser", "status", or "close").\n` +
+        'Fix: step_simulation {"op": "open", "runner_kind": "agent"}\n' +
+        'Repeating this call unchanged will not help.'
+    );
+  }
+
+  const next = nextCalls(rules, data, args);
+  const text = formatStepSimulationText(data, op, next);
+  const structured: Record<string, unknown> = { text, next_calls: next };
+  for (const k of [
+    'protocol',
+    'session_id',
+    'survey_id',
+    'state_key',
+    'status',
+    'runner_kind',
+    'viewports',
+    'state_budget',
+    'safety_mode',
+    'unexplored_branch_mass',
+    'requests',
+    'observation',
+    'last_observation',
+    'simulation_id',
+    'summary',
+    'states_captured',
+    'states_submitted',
+    'blocked_mutations',
+    'stopped_reason',
+    'telemetry',
+    'wall_s',
+    'calibration',
+    'exploratory',
+    'srd',
+  ]) {
+    if (data[k] !== undefined && (data[k] !== null || k === 'srd')) structured[k] = data[k];
+  }
+  return { content: [{ type: 'text', text }], structuredContent: structured };
 }

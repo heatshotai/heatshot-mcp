@@ -270,7 +270,7 @@ export function createHeatshotMcpServer(options: ServerOptions = {}): McpRuntime
 
   const runtime = new McpRuntime<Session>({
     name: rawListing.product,
-    version: '0.1.0',
+    version: '0.1.1',
     instructions: resolved.instructions,
     aliases: rawListing.aliases ?? {},
     onRefused: (tool, code, args, session, client) => {

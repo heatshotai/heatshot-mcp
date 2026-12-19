@@ -50,6 +50,19 @@
      "mobile"
     ]
    },
+   "survey_mode": {
+    "description": "dynamic (default) | static. Dynamic captures sparse (scroll, dwell) keyframes and models animations, scroll-triggered reveals, and sticky or parallax motion; static uses fixed half-screen captures for pre-dynamic parity. With survey_id or local_survey_upload_id, leave survey_mode out to inherit the capture's own mode. Values: dynamic: sparse (scroll, dwell) keyframes modeling animations, scroll-triggered reveals, and sticky or parallax motion; static: fixed half-screen captures for exact pre-dynamic parity",
+    "type": "string",
+    "enum": [
+     "dynamic",
+     "static"
+    ],
+    "default": "dynamic",
+    "x-quality": {
+     "dynamic": "sparse (scroll, dwell) keyframes modeling animations, scroll-triggered reveals, and sticky or parallax motion",
+     "static": "fixed half-screen captures for exact pre-dynamic parity"
+    }
+   },
    "preset": {
     "description": "a kind of visitor; not with dials. Left out (and no dials): the population of first-time visitors: bouncer | scanner | reader | explorer. Values: bouncer: interest at the 10th percentile, reading at the 50th (the region of interest up to the 25th percentile): leaves early; a point of the dials; its smallest real differences are measured at each published panel; scanner: interest 50th, reading 15th (interest 25-75th, reading up to the 30th): moves on fast; a point of the dials; its smallest real differences are measured at each published panel; reader: interest 60th, reading 85th (interest 40-80th, reading from the 70th): stops long and reads; a point of the dials; its smallest real differences are measured at each published panel; explorer: interest 90th, reading 50th (interest from the 75th): goes deep; a point of the dials; its smallest real differences are measured at each published panel",
     "type": "string",

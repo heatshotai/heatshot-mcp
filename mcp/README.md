@@ -1,6 +1,6 @@
 # `@heatshotai/mcp` — Heatshot MCP server
 
-Open-source thin [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server for [Heatshot](https://heatshot.ai) — AI UX testing, attention heatmaps & design benchmarking via MCP and API (simulated desktop and mobile user visits, attention heatmaps, benchmarks across 614,000+ scored designs, real recorded-visit replays, and A/B variant comparisons).
+Open-source thin [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server for [Heatshot](https://heatshot.ai) — AI UX testing, attention heatmaps & design benchmarking via MCP and API (simulated desktop and mobile user visits, attention heatmaps, benchmarks against selected best designs in category, real recorded-visit replays, and A/B variant comparisons).
 
 - **Docs & quickstart:** [heatshot.ai/docs/mcp/overview](https://heatshot.ai/docs/mcp/overview) · [heatshot.ai/docs/quickstart/mcp](https://heatshot.ai/docs/quickstart/mcp)
 - **Hosted endpoint:** `https://api.heatshot.ai/mcp`
@@ -56,4 +56,6 @@ node dist/cli.js --http --port 8787                    # standalone Streamable H
 
 MIT License — see [`LICENSE`](./LICENSE) and [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).
 
-Directory listing: [Glama MCP Directory](https://glama.ai/mcp/servers/heatshotai/heatshot-mcp).
+Directory listings: [Glama MCP Directory](https://glama.ai/mcp/servers/heatshotai/heatshot-mcp) · [LobeHub MCP Marketplace](https://lobehub.com/mcp/heatshotai-heatshot-mcp/)
+
+[![MCP Badge](https://lobehub.com/badge/mcp/heatshotai-heatshot-mcp)](https://lobehub.com/mcp/heatshotai-heatshot-mcp/)
