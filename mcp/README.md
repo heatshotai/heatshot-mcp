@@ -1,5 +1,7 @@
 # `@heatshotai/mcp` — Heatshot MCP server
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-heatshotai-heatshot-mcp-e112cf7f/badge.svg)](https://www.tensorblock.co/mcp/servers/github-heatshotai-heatshot-mcp-e112cf7f)
+
 Open-source thin [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server for [Heatshot](https://heatshot.ai) — AI UX testing, attention heatmaps & design benchmarking via MCP and API (simulated desktop and mobile user visits, attention heatmaps, benchmarks across 614,000+ scored designs, real recorded-visit replays, and A/B variant comparisons).
 
 - **Docs & quickstart:** [heatshot.ai/docs/mcp/overview](https://heatshot.ai/docs/mcp/overview) · [heatshot.ai/docs/quickstart/mcp](https://heatshot.ai/docs/quickstart/mcp)
