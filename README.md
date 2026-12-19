@@ -67,4 +67,6 @@ All visual attention and visitor-simulation model inference, credit metering, an
 
 MIT License — see [`LICENSE`](./LICENSE) and [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).
 
+[![MCP Badge](https://lobehub.com/badge/mcp/heatshotai-heatshot-mcp)](https://lobehub.com/mcp/heatshotai-heatshot-mcp)
+
 Directory listing: [Glama MCP Directory](https://glama.ai/mcp/servers/heatshotai/heatshot-mcp).
