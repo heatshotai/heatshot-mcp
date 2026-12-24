@@ -1,6 +1,8 @@
 # Heatshot MCP Server & CLI
 
-Open-source [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server (`@heatshotai/mcp`) and cross-agent CLI (`@heatshotai/cli`) for [Heatshot](https://heatshot.ai) — AI UX testing, attention heatmaps & design benchmarking via MCP and API (simulated desktop and mobile user visits, attention heatmaps, benchmarks against selected best designs in category, real recorded-visit replays, and A/B variant comparisons).
+Open-source [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server (`@heatshotai/mcp`) and cross-agent CLI (`@heatshotai/cli`) for [Heatshot](https://heatshot.ai).
+
+Heatshot (heatshot.ai) gives AI coding agents and product teams 20 deterministic MCP tools to test websites, app screens, static ads, and videos before launch. Run simulated desktop and mobile user visits, measure visual attention heatmaps and text contrast, audit static-ad CTA visibility and craft preference, analyze video attention with audio/speech pacing and First-6-Second Hook Benchmarks across 21 industries, benchmark against selected best designs in category, and compare variants via Streamable HTTP OAuth (https://api.heatshot.ai/mcp). Setup guide: https://heatshot.ai/mcp.
 
 - **Documentation:** [heatshot.ai/docs/mcp/overview](https://heatshot.ai/docs/mcp/overview) · [MCP Quickstart](https://heatshot.ai/docs/quickstart/mcp)
 - **Hosted Streamable HTTP MCP endpoint:** `https://api.heatshot.ai/mcp`
@@ -38,7 +40,7 @@ See [heatshot.ai/docs/quickstart/mcp](https://heatshot.ai/docs/quickstart/mcp) f
 
 | Package | Path | Description |
 | --- | --- | --- |
-| `@heatshotai/mcp` | [`mcp/`](./mcp) | Thin TypeScript MCP server (stdio & stateless Streamable HTTP over `https://api.heatshot.ai`) with 18 tool schemas, local pre-send argument validation, and workflow prompts. |
+| `@heatshotai/mcp` | [`mcp/`](./mcp) | Thin TypeScript MCP server (stdio & stateless Streamable HTTP over `https://api.heatshot.ai`) with 20 tool schemas, local pre-send argument validation, and workflow prompts. |
 | `@heatshotai/cli` | [`cli/`](./cli) | Cross-agent CLI (`init`, `login`, `doctor`, `analyze`, `simulate`, `credits`, `capture-local`) with `--yes`, `--dry-run`, and `--json` support. |
 
 ## Self-host or run from source

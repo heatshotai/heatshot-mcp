@@ -16,9 +16,9 @@ async function initialize(url) {
   return rpc(url, 'initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '0' } });
 }
 
-test('loadPrompts() is the generated file: only design-loop, its fields as generated, every argument optional', () => {
+test('loadPrompts() is the generated file: ad-audit and design-loop, their fields as generated, every argument optional', () => {
   const prompts = loadPrompts();
-  assert.deepEqual(FILE.prompts.map((p) => p.name), ['design-loop']);
+  assert.deepEqual(FILE.prompts.map((p) => p.name), ['ad-audit', 'design-loop']);
   assert.deepEqual(prompts.map((p) => p.name), FILE.prompts.map((p) => p.name));
   for (const [i, p] of prompts.entries()) {
     const g = FILE.prompts[i];
@@ -43,7 +43,7 @@ test('the TypeScript render is the generator\'s render, byte for byte, on every 
   }
 });
 
-test('the default server offers design-loop: capability, prompts/list, prompts/get with the task, -32602', async (t) => {
+test('the default server offers design-loop and ad-audit: capability, prompts/list, prompts/get with the task, -32602', async (t) => {
   const api = await fakeApi(t);
   const url = await mcpServer(t, api.url);                     // no `prompts` option: loadPrompts()
   const init = await initialize(url);
@@ -68,9 +68,16 @@ test('the default server offers design-loop: capability, prompts/list, prompts/g
 
   const unknown = await rpc(url, 'prompts/get', { name: 'nope' });
   assert.equal(unknown.body.error.code, -32602);
-  assert.match(unknown.body.error.message, new RegExp(`the prompts are ${name}`));
+  assert.match(unknown.body.error.message, /the prompts are ad-audit, design-loop/);
   const num = await rpc(url, 'prompts/get', { name, arguments: { goal: 3 } });
   assert.equal(num.body.error.code, -32602);
+  // the static-ad skill (E-039 S-262): an ad reading and a version comparison, attention and clarity only
+  const ad = await rpc(url, 'prompts/get', { name: 'ad-audit', arguments: { design: 'feed-ad.png', goal: 'Order now' } });
+  const adText = ad.body.result.messages[0].content.text;
+  assert.match(adText, /^This is the Heatshot skill "Ad audit"\./);
+  assert.match(adText, /content_type: "ad"/);
+  assert.match(adText, /never\s+states\s+or\s+implies\s+a\s+predicted\s+lift/);
+  assert.ok(adText.endsWith('\n# The task\n\n- Page or design: feed-ad.png\n- Goal: Order now\n'));
   const tools = await rpc(url, 'tools/list');
-  assert.equal(tools.body.result.tools.length, 19);                   // the tools are unchanged
+  assert.equal(tools.body.result.tools.length, 20);                   // the tools are unchanged
 });

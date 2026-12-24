@@ -5,9 +5,14 @@
  * tool calls to `HEATSHOT_API_URL`.
  */
 
+import { resolveHeatshotMcpMppTarget } from './payments/index.js';
 import { createHeatshotMcpRouter } from './server.js';
 
-const server = createHeatshotMcpRouter({ logger: console, standalone: false }).createNodeServer({ endpoint: '/mcp' });
+const server = createHeatshotMcpRouter({
+  logger: console,
+  standalone: false,
+  mpp: { resolveTarget: resolveHeatshotMcpMppTarget },
+}).createNodeServer({ endpoint: '/mcp' });
 
 if (!process.env.VERCEL) {
   const port = Number(process.env.PORT) || 3000;

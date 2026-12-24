@@ -13,6 +13,7 @@ import type { Content, ContentResult } from './runtime.js';
 import { simulateVisitCall, stepSimulationCall } from './tools_sim.js';
 import { compareVisits, isVisitCall } from './tools_visit_compare.js';
 import { analyzeSession } from './tools_session.js';
+import { analyzeVideo } from './tools_video.js';
 
 const RULES = ((listing as any).next_calls ?? {}) as Record<string, NextRule[]>;
 
@@ -257,6 +258,7 @@ export function createCalls(rules: Record<string, NextRule[]> = RULES): Record<s
     import_file: async (a, api) => json(await api.requestRaw('POST', '/v1/uploads/import', { file: a.file }), 'import_file', a),
 
     analyze_session: analyzeSession,        // S-173: its checks and its call (tools_session.ts)
+    analyze_video: analyzeVideo,            // E-013 S-092: its check and its call (tools_video.ts)
 
     step_simulation: (a, api) => stepSimulationCall(a, api, rules.step_simulation ?? []),  // E-020 S-258
   };

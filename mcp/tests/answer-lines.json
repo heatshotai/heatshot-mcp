@@ -5,7 +5,7 @@
  "- get_analysis {\"analysis_id\": \"an_000000000000000000000001\", \"viewport\": \"mobile\", \"screen\": 0}: every number of that screen per element, and with grids true its attention and load grids.",
  "- get_analysis {\"analysis_id\": \"an_000000000000000000000001\"}: every number of that screen per element, and with grids true its attention and load grids.",
  "- get_findings {\"analysis_id\": \"an_000000000000000000000001\"}: each finding's evidence numbers, the value that clears it and the element it is about, grouped by category and by element.",
- "- get_inspiration {\"analysis_id\": \"an_000000000000000000000001\", \"finding\": \"FOCUS_SCATTERED\"}: real examples of the same kind of screen that do better on FOCUS_SCATTERED, with the numbers behind each.",
+ "- get_inspiration {\"analysis_id\": \"an_000000000000000000000001\", \"finding\": \"FOCUS_SCATTERED\"}: examples of the same kind that do better on FOCUS_SCATTERED, with the numbers behind each.",
  "- get_report {\"analysis_id\": \"an_000000000000000000000001\"}: a shareable visual report with the heat map, for a person.",
  "- list_elements {\"analysis_id\": \"an_000000000000000000000001\", \"screen\": 0}: every element found, with an id to name it in priorities or rescore_areas, its class, text and place.",
  "- list_elements {\"analysis_id\": \"an_000000000000000000000001\", \"viewport\": \"desktop\", \"screen\": 0}: every element found, with an id to name it in priorities or rescore_areas, its class, text and place.",

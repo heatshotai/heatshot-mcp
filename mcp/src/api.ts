@@ -209,8 +209,12 @@ export function jsonType(v: unknown): string {
 export function argumentShape(args: Record<string, unknown>): Record<string, string> {
   const out: Record<string, string> = {};
   let odd = 0;
+  let kept = 0;
   for (const [k, v] of Object.entries(args ?? {})) {
-    if (/^[A-Za-z0-9_]{1,64}$/.test(k) && Object.keys(out).length < 40) out[k] = jsonType(v);
+    if (kept < 40 && /^[A-Za-z0-9_]{1,64}$/.test(k)) {
+      out[k] = jsonType(v);
+      kept += 1;
+    }
     else odd += 1;
   }
   if (odd) out['(other names)'] = String(odd);

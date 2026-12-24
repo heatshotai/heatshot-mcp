@@ -39,6 +39,7 @@ import {
   type PaymentAdapter,
   type PaymentChallengeContext,
   type PaymentExecutionFailureContext,
+  type PaymentRequestTarget,
   type PaymentSettleContext,
   type PaymentSettleResult,
   type PaymentVerifyContext,
@@ -1073,6 +1074,11 @@ export class StripeMppAdapter implements PaymentAdapter {
   private resolveRealm(request: Request, override?: string): string {
     if (override?.trim()) return override.trim();
     if (this.options.realm?.trim()) return this.options.realm.trim();
+    const forwarded = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+    if (forwarded) {
+      const host = forwarded.replace(/:\d+$/, '').trim();
+      if (host) return host;
+    }
     try {
       return new URL(request.url).hostname;
     } catch {
@@ -1262,10 +1268,18 @@ export class StripeMppAdapter implements PaymentAdapter {
       const wireMethod = railToWireMethod(rail);
       let requestObj: Record<string, unknown>;
       if (rail === 'spt') {
+        const stripeKey = (this.env().STRIPE_SECRET_KEY ?? '').trim();
+        const livemode =
+          stripeKey.startsWith('sk_live_') || stripeKey.startsWith('rk_live_')
+            ? true
+            : stripeKey.startsWith('sk_test_') || stripeKey.startsWith('rk_test_')
+              ? false
+              : undefined;
         requestObj = {
           amount: String(amountCents),
           currency: 'usd',
           methodDetails: {
+            ...(livemode !== undefined ? { livemode } : {}),
             networkId: networkId!,
             paymentMethodTypes: ['card'],
             stripeVersion: STRIPE_MPP_API_VERSION,
@@ -1943,4 +1957,108 @@ export class StripeMppAdapter implements PaymentAdapter {
 
 export function createMppAdapter(options: MppMiddlewareOptions = {}): StripeMppAdapter {
   return new StripeMppAdapter(options);
+}
+
+/**
+ * Per-tool USD prices (in cents) eligible for Heatshot Stripe MPP pay-per-call on `/mcp`.
+ * Tools priced below the $0.50 Stripe SPT minimum (`50` cents) are offered ONLY when a gasless
+ * stablecoin rail (`HEATSHOT_MPP_TEMPO_RECIPIENT` or `HEATSHOT_MPP_SOLANA_RECIPIENT`) is
+ * configured; on SPT-only deployments (`HEATSHOT_STRIPE_PROFILE_ID`), only `>= $0.50` tools
+ * (`simulate_visit`) emit HTTP 402 challenges so lower-priced tools cleanly fall back to standard
+ * OAuth / API-key auth.
+ */
+export const HEATSHOT_MPP_MCP_PRICES_CENTS: Readonly<
+  Record<string, { amountCents: number; description: string; packId: string }>
+> = Object.freeze({
+  simulate_visit: {
+    amountCents: 100,
+    description: 'Heatshot full desktop and mobile simulated page visit ($1.00 USD)',
+    packId: 'starter',
+  },
+  analyze_image: {
+    amountCents: 5,
+    description: 'Heatshot single-screen attention analysis ($0.05 USD)',
+    packId: 'starter',
+  },
+  analyze_url: {
+    amountCents: 10,
+    description: 'Heatshot live page screen-by-screen attention analysis ($0.10 USD)',
+    packId: 'starter',
+  },
+  compare_variants: {
+    amountCents: 15,
+    description: 'Heatshot multi-variant attention comparison ($0.15 USD)',
+    packId: 'starter',
+  },
+});
+
+/**
+ * Resolve an incoming MCP Streamable HTTP request into an MPP `PaymentRequestTarget` when it is
+ * a `POST` JSON-RPC `tools/call` for a priced tool whose amount is satisfied by at least one
+ * configured MPP rail in `env`.
+ *
+ * Returns `null` for discovery / handshake methods (`initialize`, `tools/list`, `prompts/list`,
+ * `server/discover`, notifications, `GET`, `DELETE`, invalid JSON) and for tools without an
+ * eligible configured rail so standard OAuth 2.1 discovery and API-key flows stay untouched.
+ */
+export function resolveHeatshotMcpMppTarget(
+  request: Request,
+  bodyText: string,
+  env: NodeJS.ProcessEnv = process.env,
+): PaymentRequestTarget | null {
+  if (request.method.toUpperCase() !== 'POST' || !bodyText.trim()) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(bodyText);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  const msg = parsed as { method?: unknown; params?: unknown };
+  if (msg.method !== 'tools/call' || !msg.params || typeof msg.params !== 'object' || Array.isArray(msg.params)) {
+    return null;
+  }
+  const name =
+    typeof (msg.params as { name?: unknown }).name === 'string'
+      ? (msg.params as { name: string }).name.trim()
+      : '';
+  if (!name) return null;
+  const spec = HEATSHOT_MPP_MCP_PRICES_CENTS[name];
+  if (!spec) return null;
+
+  const hasSpt = Boolean((env.HEATSHOT_STRIPE_PROFILE_ID ?? '').trim());
+  const hasTempo =
+    HEX_ADDRESS_RE.test((env.HEATSHOT_MPP_TEMPO_RECIPIENT ?? '').trim()) &&
+    HEX_ADDRESS_RE.test((env.HEATSHOT_MPP_TEMPO_CURRENCY ?? '').trim());
+  const hasSolana =
+    Boolean((env.HEATSHOT_MPP_SOLANA_RECIPIENT ?? '').trim()) &&
+    Boolean((env.HEATSHOT_MPP_SOLANA_MINT ?? '').trim());
+
+  const railSatisfies =
+    (spec.amountCents >= SPT_MIN_CENTS && hasSpt) ||
+    (spec.amountCents >= STABLECOIN_MIN_CENTS && (hasTempo || hasSolana));
+  if (!railSatisfies) {
+    if (!isMppFeatureEnabled(env) && hasPaymentSchemeHeader(request)) {
+      return {
+        method: 'POST',
+        toolOrRoute: `mcp:${name}`,
+        bodyText,
+        amountCents: spec.amountCents,
+        currency: 'usd',
+        description: spec.description,
+        packId: spec.packId,
+      };
+    }
+    return null;
+  }
+
+  return {
+    method: 'POST',
+    toolOrRoute: `mcp:${name}`,
+    bodyText,
+    amountCents: spec.amountCents,
+    currency: 'usd',
+    description: spec.description,
+    packId: spec.packId,
+  };
 }

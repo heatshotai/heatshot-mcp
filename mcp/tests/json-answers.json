@@ -41,7 +41,7 @@
       "analysis_id": "an_1",
       "finding": "FOCUS_SCATTERED"
      },
-     "why": "real examples of the same kind of screen that do better on the first finding listed, with the numbers behind each (each finding's `examples` is that call for it)."
+     "why": "examples of the same kind that do better on the first finding listed, with the numbers behind each (each finding's `examples` is that call for it)."
     },
     {
      "name": "get_analysis",

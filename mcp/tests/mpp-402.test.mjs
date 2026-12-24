@@ -7,7 +7,11 @@ import {
   runHmacReplayAndIdempotency,
 } from '../scripts/test-mpp-402.mjs';
 import { createHeatshotMcpRouter } from '../dist/server.js';
-import { serializeCredentialHeader } from '../dist/payments/index.js';
+import {
+  base64UrlDecode,
+  resolveHeatshotMcpMppTarget,
+  serializeCredentialHeader,
+} from '../dist/payments/index.js';
 import { fakeApi } from './helpers.mjs';
 
 test('mpp_challenges_and_fallback', async () => {
@@ -496,4 +500,85 @@ test('Round 2 Item #6: bad_arguments never settles/emits receipt; capture_unavai
   assert.ok(JSON.stringify(failJson).includes('capture_unavailable'));
   assert.equal(refunded.length, 1, 'refundPayment hook must be invoked when settled tool call returns isError=true');
   assert.equal(refunded[0].paymentRef, 'pi_item6_1');
+});
+
+test('S-231 live SPT wiring: resolveHeatshotMcpMppTarget gates simulate_visit >=$0.50 and leaves OAuth & <$0.50 tools untouched', async (t) => {
+  const api = await fakeApi(t);
+  const profileId = 'profile_61Ts1vokLP1UGlrwBA6Ts1voBwSQUrTxBtGt7ZUq8U4m';
+  const hmacSecret = 'hs_mpp_spt_live_wiring_secret_0123456789abcdef';
+  const liveEnv = {
+    HEATSHOT_MPP_ENABLED: '1',
+    HEATSHOT_MPP_HMAC_SECRET: hmacSecret,
+    HEATSHOT_STRIPE_PROFILE_ID: profileId,
+    STRIPE_SECRET_KEY: 'sk_live_test_livemode_flag_only',
+  };
+
+  const router = createHeatshotMcpRouter({
+    apiUrl: api.url,
+    env: liveEnv,
+    mpp: {
+      resolveTarget: (req, bodyText) => resolveHeatshotMcpMppTarget(req, bodyText, liveEnv),
+    },
+  });
+
+  // 1. Handshake & discovery methods (initialize, tools/list) ALWAYS stay standard OAuth 401
+  for (const method of ['initialize', 'tools/list']) {
+    const res = await router.fetch(
+      new Request('https://api.heatshot.ai/mcp', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: {} }),
+      }),
+    );
+    assert.equal(res.status, 401, `${method} must remain standard OAuth 401`);
+  }
+
+  // 2. Tools priced < $0.50 (analyze_image = $0.05) on SPT-only deployment fall back cleanly to 401 (never throw 500)
+  const microRes = await router.fetch(
+    new Request('https://api.heatshot.ai/mcp', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: { name: 'analyze_image', arguments: { image_url: 'https://example.com/a.png' } },
+      }),
+    }),
+  );
+  assert.equal(microRes.status, 401, 'analyze_image (<$0.50) on SPT-only must stay standard OAuth 401');
+
+  // 3. simulate_visit ($1.00 >= $0.50) emits HTTP 402 Stripe SPT challenge with profileId, livemode=true, and x-forwarded-host realm
+  const simRes = await router.fetch(
+    new Request('http://internal.vercel.local/mcp', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        'x-forwarded-host': 'api.heatshot.ai',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 3,
+        method: 'tools/call',
+        params: { name: 'simulate_visit', arguments: { url: 'https://example.com' } },
+      }),
+    }),
+  );
+  assert.equal(simRes.status, 402);
+  const www = simRes.headers.get('www-authenticate') ?? '';
+  assert.ok(www.startsWith('Payment '), `expected Payment challenge, got ${www}`);
+  const params = {};
+  for (const pm of www.matchAll(/([a-zA-Z0-9_-]+)="((?:\\.|[^"\\])*)"/g)) {
+    params[pm[1].toLowerCase()] = pm[2];
+  }
+  assert.equal(params.realm, 'api.heatshot.ai');
+  assert.equal(params.method, 'stripe');
+  assert.equal(params.intent, 'charge');
+  const reqObj = JSON.parse(base64UrlDecode(params.request));
+  assert.equal(reqObj.amount, '100');
+  assert.equal(reqObj.currency, 'usd');
+  assert.equal(reqObj.methodDetails.networkId, profileId);
+  assert.deepEqual(reqObj.methodDetails.paymentMethodTypes, ['card']);
+  assert.equal(reqObj.methodDetails.livemode, true);
 });

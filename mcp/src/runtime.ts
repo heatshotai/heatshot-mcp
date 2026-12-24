@@ -174,7 +174,7 @@ function jsonRpcError(code: number, message: string, id: unknown = null): string
   return JSON.stringify({ error: { code, message }, id, jsonrpc: '2.0' });
 }
 
-const HTML_REDIRECT_URL = 'https://heatshot.ai/';
+const HTML_REDIRECT_URL = 'https://heatshot.ai/mcp';
 
 function wantsHtmlRedirect(accept: string | null): boolean {
   if (!accept) return false;
@@ -360,7 +360,7 @@ export class McpRuntime<Auth> {
    * The Web-standard HTTP entry: stateless Streamable HTTP, a fresh server for every request, JSON responses (no
    * Mcp-Session-Id; a tool call still running after `streamAfterMs` is answered as a stream: STREAM_AFTER_MS). POST
    * only; GET and DELETE have no session to serve, except browser/crawler GET requests accepting `text/html` without
-   * `text/event-stream` or `application/json` (which receive a 301 redirect to `https://heatshot.ai/`). The caller is
+   * `text/event-stream` or `application/json` (which receive a 301 redirect to `https://heatshot.ai/mcp`). The caller is
    * checked first; then a 2026-07-28 request (one `isLegacyRequest` does not flag) goes to the modern entry, any other
    * to the 2025-era transport, as before.
    */

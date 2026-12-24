@@ -4,12 +4,16 @@
  * `X-Heatshot-Mcp-Variant` / `X-Heatshot-Mcp-Profile`) is built once per instance and reused across requests.
  */
 
+import { resolveHeatshotMcpMppTarget } from './payments/index.js';
 import { createHeatshotMcpRouter, type McpVariantRouter } from './server.js';
 
 let router: McpVariantRouter | undefined;
 
 export async function handle(request: Request): Promise<Response> {
-  router ??= createHeatshotMcpRouter({ logger: console });
+  router ??= createHeatshotMcpRouter({
+    logger: console,
+    mpp: { resolveTarget: resolveHeatshotMcpMppTarget },
+  });
   return router.fetch(request);
 }
 

@@ -47,7 +47,7 @@ test('given prompts: the capability is declared, prompts/list lists them, prompt
     messages: [{ role: 'user', content: { type: 'text', text: 'Measure https://example.com for sign-ups.' } }],
   });
   const tools = await rpc(url, 'tools/list');
-  assert.equal(tools.body.result.tools.length, 19);         // prompts change nothing of the tool list
+  assert.equal(tools.body.result.tools.length, 20);         // prompts change nothing of the tool list
 });
 
 test('prompts/get refuses an unknown name and a missing required argument with -32602, naming what to send', async (t) => {

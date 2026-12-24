@@ -92,6 +92,57 @@
   "text": "bad_arguments: get_findings: analysisId is not an argument of this tool; analysis_id is required.\nFix: get_findings {\"analysis_id\": \"an_1\"} (analysisId is analysis_id)\nRepeating this call unchanged will not help."
  },
  {
+  "tool": "get_inspiration",
+  "arguments": {
+   "kind": 3,
+   "elements": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+   ]
+  },
+  "text": "bad_arguments: get_inspiration: elements.0 must be string; elements.1 must be string; elements.2 must be string; elements.3 must be string; elements.4 must be string; elements.5 must be string; elements.6 must be string; elements.7 must be string; elements.8 must be string; kind must be string; and 3 more.\nFix: get_inspiration {} (kind left out (wrong value); elements left out (wrong value))\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_url",
+  "arguments": {
+   "url": "https://example.com",
+   "screens": 2,
+   "field0": 0,
+   "field1": 1,
+   "field2": 2,
+   "field3": 3,
+   "field4": 4,
+   "field5": 5,
+   "field6": 6,
+   "field7": 7,
+   "field8": 8,
+   "field9": 9,
+   "field10": 10,
+   "field11": 11,
+   "field12": 12,
+   "field13": 13
+  },
+  "text": "bad_arguments: analyze_url: field0 is not an argument of this tool; field1 is not an argument of this tool; field10 is not an argument of this tool; field11 is not an argument of this tool; field12 is not an argument of this tool; field13 is not an argument of this tool; field2 is not an argument of this tool; field3 is not an argument of this tool; field4 is not an argument of this tool; field5 is not an argument of this tool; and 5 more.\nFix: analyze_url {\"url\": \"https://example.com\", \"max_screens\": 2} (screens is max_screens; field0 left out (not an argument); field1 left out (not an argument); field2 left out (not an argument); field3 left out (not an argument); field4 left out (not an argument); field5 left out (not an argument); field6 left out (not an argument); field7 left out (not an argument); field8 left out (not an argument); and the others left out)\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_image",
+  "arguments": {
+   "image_url": "https://x/a.png",
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": 1
+  },
+  "text": "bad_arguments: analyze_image: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx... is not an argument of this tool.\nFix: analyze_image {\"image_url\": \"https://x/a.png\"} (xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx... left out (not an argument))\nRepeating this call unchanged will not help."
+ },
+ {
   "tool": "open_upload",
   "arguments": {
    "size": 1000,
@@ -255,14 +306,14 @@
   "arguments": {
    "image_url": "https://cdn.example.com/demo.MP4?t=3"
   },
-  "text": "bad_arguments: analyze_image: image_url is a video, which is not analysed.\nVideo is not analysed: a still frame of it can be, sent as an image through open_upload; a recorded visit goes through open_upload to analyze_session.\nRepeating this call unchanged will not help."
+  "text": "bad_arguments: analyze_image: image_url is a video, which analyze_video reads.\nFix: analyze_video {\"video_url\": \"https://cdn.example.com/demo.MP4?t=3\"}\nA video is analysed by analyze_video: its public address as video_url, or a file on this machine sent through open_upload (file_type mp4 or webm) and its upload_id; a still frame goes here as an image, a recorded visit to a page through open_upload to analyze_session.\nRepeating this call unchanged will not help."
  },
  {
   "tool": "analyze_image",
   "arguments": {
    "image_url": "./recording.mov"
   },
-  "text": "bad_arguments: analyze_image: image_url is a video, which is not analysed.\nVideo is not analysed: a still frame of it can be, sent as an image through open_upload; a recorded visit goes through open_upload to analyze_session.\nRepeating this call unchanged will not help."
+  "text": "bad_arguments: analyze_image: image_url is a video, which analyze_video reads.\nFix: open_upload {\"file_path\": \"./recording.mov\", \"file_type\": \"mp4\"}\nA video is analysed by analyze_video: its public address as video_url, or a file on this machine sent through open_upload (file_type mp4 or webm) and its upload_id; a still frame goes here as an image, a recorded visit to a page through open_upload to analyze_session.\nRepeating this call unchanged will not help."
  },
  {
   "tool": "analyze_image",
@@ -546,5 +597,179 @@
    }
   },
   "text": "bad_arguments: analyze_session: connector.api_key is required.\nFix: analyze_session {\"connector\": {\"kind\": \"posthog\", \"host\": \"us\", \"project_id\": \"<project id>\", \"session_id\": \"<session id>\", \"api_key\": \"<your read-only key>\"}}\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_video",
+  "arguments": {},
+  "text": "bad_arguments: analyze_video: give video_url (a public video file's address) or upload_id (a file sent with open_upload).\nFix: open_upload {\"file_name\": \"<the video>.mp4\"} (then analyze_video with its upload_id)\nA video file on this machine (mp4 or webm) goes through open_upload, then its upload_id comes here; a public video file's address comes as video_url.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_video",
+  "arguments": {
+   "video_url": "https://cdn.example.com/ad.mp4",
+   "upload_id": "up_1"
+  },
+  "text": "bad_arguments: analyze_video: give video_url or upload_id, not both.\nFix: analyze_video {\"upload_id\": \"<the upload_id>\"}\nA video file on this machine (mp4 or webm) goes through open_upload, then its upload_id comes here; a public video file's address comes as video_url.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_video",
+  "arguments": {
+   "video_url": "/Users/me/ads/launch.mp4"
+  },
+  "text": "bad_arguments: analyze_video: video_url is a path on your machine, which this server cannot read.\nFix: open_upload {\"file_path\": \"/Users/me/ads/launch.mp4\"}\nThis server cannot read files on your machine or reach a private network: open_upload returns the command that sends the video (mp4 or webm; a .mov or .m4v goes as file_type mp4) and the upload_id to pass instead.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_video",
+  "arguments": {
+   "video_url": "file:///C:/ads/launch.mov"
+  },
+  "text": "bad_arguments: analyze_video: video_url is a path on your machine, which this server cannot read.\nFix: open_upload {\"file_path\": \"file:///C:/ads/launch.mov\", \"file_type\": \"mp4\"}\nThis server cannot read files on your machine or reach a private network: open_upload returns the command that sends the video (mp4 or webm; a .mov or .m4v goes as file_type mp4) and the upload_id to pass instead.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_video",
+  "arguments": {
+   "video_url": "http://localhost:8000/ad.mp4"
+  },
+  "text": "bad_arguments: analyze_video: video_url is on localhost or a private network, which cannot be reached from here.\nFix: open_upload {\"file_name\": \"<the video>.mp4\"}\nThis server cannot read files on your machine or reach a private network: open_upload returns the command that sends the video (mp4 or webm; a .mov or .m4v goes as file_type mp4) and the upload_id to pass instead.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_video",
+  "arguments": {
+   "video_url": "https://user:pw@10.0.0.4/ad.mp4?token=abc"
+  },
+  "text": "bad_arguments: analyze_video: video_url is on localhost or a private network, which cannot be reached from here.\nFix: open_upload {\"file_name\": \"<the video>.mp4\"}\nThis server cannot read files on your machine or reach a private network: open_upload returns the command that sends the video (mp4 or webm; a .mov or .m4v goes as file_type mp4) and the upload_id to pass instead.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_video",
+  "arguments": {
+   "video_url": "http://[::ffff:127.0.0.1]/ad.mp4"
+  },
+  "text": "bad_arguments: analyze_video: video_url is on localhost or a private network, which cannot be reached from here.\nFix: open_upload {\"file_name\": \"<the video>.mp4\"}\nThis server cannot read files on your machine or reach a private network: open_upload returns the command that sends the video (mp4 or webm; a .mov or .m4v goes as file_type mp4) and the upload_id to pass instead.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_video",
+  "arguments": {
+   "video_url": "http://[64:ff9b::a9fe:a9fe]/ad.mp4"
+  },
+  "text": "bad_arguments: analyze_video: video_url is on localhost or a private network, which cannot be reached from here.\nFix: open_upload {\"file_name\": \"<the video>.mp4\"}\nThis server cannot read files on your machine or reach a private network: open_upload returns the command that sends the video (mp4 or webm; a .mov or .m4v goes as file_type mp4) and the upload_id to pass instead.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_video",
+  "arguments": {
+   "video_url": "http://[fd00:ec2::254]/ad.mp4"
+  },
+  "text": "bad_arguments: analyze_video: video_url is on localhost or a private network, which cannot be reached from here.\nFix: open_upload {\"file_name\": \"<the video>.mp4\"}\nThis server cannot read files on your machine or reach a private network: open_upload returns the command that sends the video (mp4 or webm; a .mov or .m4v goes as file_type mp4) and the upload_id to pass instead.\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_video",
+  "arguments": {
+   "video_url": "http://[2606:4700::6810:84e5]/ad.mp4"
+  },
+  "text": null
+ },
+ {
+  "tool": "analyze_video",
+  "arguments": {
+   "video_url": "https://cdn.example.com/ad.mp4",
+   "content_type": "tv"
+  },
+  "text": "bad_arguments: analyze_video: content_type must be one of \"ad\", \"natural\", \"thumbnail\", \"web\", \"mobile\".\nFix: analyze_video {\"video_url\": \"https://cdn.example.com/ad.mp4\"} (content_type left out (wrong value))\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_video",
+  "arguments": {
+   "video_url": "https://cdn.example.com/ad.mp4",
+   "renders": "overlay"
+  },
+  "text": "bad_arguments: analyze_video: renders must be one of \"all\", \"none\".\nFix: analyze_video {\"video_url\": \"https://cdn.example.com/ad.mp4\"} (renders left out (wrong value))\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_video",
+  "arguments": {
+   "video_url": "https://cdn.example.com/ad.mp4",
+   "areas": [
+    {
+     "id": "logo",
+     "box": [
+      0,
+      0,
+      1
+     ]
+    }
+   ]
+  },
+  "text": "bad_arguments: analyze_video: areas.0.box must have at least 4 items.\nFix: analyze_video {\"video_url\": \"https://cdn.example.com/ad.mp4\"} (areas left out (wrong value))\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_video",
+  "arguments": {
+   "upload_id": "up_1",
+   "areas": [
+    {
+     "box": [
+      0.1,
+      0.1,
+      0.3,
+      0.2
+     ],
+     "label": "logo"
+    }
+   ]
+  },
+  "text": "bad_arguments: analyze_video: areas.0.label is not an argument of this tool.\nFix: analyze_video {\"upload_id\": \"up_1\"} (areas left out (wrong value))\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_video",
+  "arguments": {
+   "upload_id": "up_1",
+   "video": "https://cdn.example.com/ad.mp4"
+  },
+  "text": "bad_arguments: analyze_video: video is not an argument of this tool.\nFix: analyze_video {\"upload_id\": \"up_1\"} (video left out (not an argument))\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_video",
+  "arguments": {
+   "upload_id": "up_1",
+   "category": ""
+  },
+  "text": "bad_arguments: analyze_video: category must have at least 1 characters.\nFix: analyze_video {\"upload_id\": \"up_1\"} (category left out (wrong value))\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "get_inspiration",
+  "arguments": {
+   "kind": "hero",
+   "elements": [
+    1,
+    2
+   ]
+  },
+  "after": [
+   "elements",
+   "a",
+   5001
+  ],
+  "text": "bad_arguments: get_inspiration: elements.5001 must be string.\nFix: get_inspiration {\"kind\": \"hero\"} (elements left out (wrong value))\nRepeating this call unchanged will not help."
+ },
+ {
+  "tool": "analyze_image",
+  "arguments": {
+   "image_url": "https://x/a.png",
+   "priorities": [
+    {
+     "text": "b",
+     "zz": 1,
+     "boxx": 2
+    },
+    3
+   ]
+  },
+  "after": [
+   "priorities",
+   {
+    "text": "a"
+   },
+   5001
+  ],
+  "text": "bad_arguments: analyze_image: priorities.5001.zz is not an argument of this tool.\nFix: analyze_image {\"image_url\": \"https://x/a.png\"} (priorities left out (wrong value))\nRepeating this call unchanged will not help."
  }
 ]

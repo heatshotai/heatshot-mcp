@@ -1,6 +1,6 @@
 # `@heatshotai/mcp` — Heatshot MCP server
 
-Open-source thin [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server for [Heatshot](https://heatshot.ai) — AI UX testing, attention heatmaps & design benchmarking via MCP and API (simulated desktop and mobile user visits, attention heatmaps, benchmarks against selected best designs in category, real recorded-visit replays, and A/B variant comparisons).
+Heatshot (heatshot.ai) gives AI coding agents and product teams 20 deterministic MCP tools to test websites, app screens, static ads, and videos before launch. Run simulated desktop and mobile user visits, measure visual attention heatmaps and text contrast, audit static-ad CTA visibility and craft preference, analyze video attention with audio/speech pacing and First-6-Second Hook Benchmarks across 21 industries, benchmark against selected best designs in category, and compare variants via Streamable HTTP OAuth (https://api.heatshot.ai/mcp). Setup guide: https://heatshot.ai/mcp.
 
 - **Docs & quickstart:** [heatshot.ai/docs/mcp/overview](https://heatshot.ai/docs/mcp/overview) · [heatshot.ai/docs/quickstart/mcp](https://heatshot.ai/docs/quickstart/mcp)
 - **Hosted endpoint:** `https://api.heatshot.ai/mcp`
@@ -24,10 +24,10 @@ npx @heatshotai/mcp --http --port 8787
 
 ## Package layout
 
-- `src/listing.json`: the 18 tool definitions exported from the API schema (5 upfront tools with `anthropic/alwaysLoad: true` and 13 deferred search tools). Generated from the API schema; never edited by hand.
+- `src/listing.json`: the 20 tool definitions exported from the API schema (6 upfront tools with `anthropic/alwaysLoad: true` and 14 deferred search tools). Generated from the API schema; never edited by hand.
 - `src/prompts.json` & `src/prompts.ts`: workflow prompts served via MCP `prompts/list` and `prompts/get`.
 - `src/runtime.ts`: stateless Streamable HTTP and stdio MCP runtime built on `@modelcontextprotocol/server`, supporting protocol revisions `2024-11-05` through `2025-11-25` plus `2026-07-28` (`server/discover`) on HTTP (see `THIRD_PARTY_NOTICES.md`).
-- `src/tools.ts`, `src/tools_sim.ts`, `src/tools_session.ts`, `src/tools_visit_compare.ts`: thin tool handlers forwarding requests to the Heatshot HTTP API with local pre-send validation (`src/validate.ts`) and compact text/picture responses.
+- `src/tools.ts`, `src/tools_sim.ts`, `src/tools_session.ts`, `src/tools_visit_compare.ts`, `src/tools_video.ts`: thin tool handlers forwarding requests to the Heatshot HTTP API with local pre-send validation (`src/validate.ts`) and compact text/picture responses.
 - `src/server.ts`: server factory and authentication bridge (forwards caller `Authorization` headers to the Heatshot API's credential check with short-lived hash-only caching; every tool call is verified by the API).
 - `src/cli.ts` & `src/commands/`: CLI entry point for stdio, standalone `--http` serving, and `@heatshotai/cli` subcommands.
 - `src/serve.ts` & `src/handler.ts`: Node HTTP and Web-standard `fetch(Request): Response` deployment entries.

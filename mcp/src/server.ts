@@ -79,7 +79,7 @@ export type ServerOptions = {
   prompts?: McpPrompt[];
   /** MCP variant to serve (`v1` default; `v2` applies `listing.variants.v2` and forwards `x-heatshot-mcp-variant: v2`) */
   variant?: McpVariant;
-  /** MCP toolset profile to serve (`full` default 18 tools; `core` applies `listing.profiles.core` 6 compact tools) */
+  /** MCP toolset profile to serve (`full` default 20 tools; `core` applies `listing.profiles.core` 6 compact tools) */
   profile?: McpProfile;
   /** optional listing override (default imported listing.json; tests inject synthetic variant/profile overlays) */
   listing?: unknown;
@@ -270,7 +270,7 @@ export function createHeatshotMcpServer(options: ServerOptions = {}): McpRuntime
 
   const runtime = new McpRuntime<Session>({
     name: rawListing.product,
-    version: '0.1.1',
+    version: '0.2.0',
     instructions: resolved.instructions,
     aliases: rawListing.aliases ?? {},
     onRefused: (tool, code, args, session, client) => {
@@ -463,11 +463,12 @@ export function createHeatshotMcpRouter(options: ServerOptions = {}): McpVariant
       const variantRuntime = runtimes.get(`${resolution.variant}:${resolution.profile}`)!;
       const rawAliases = ((options.listing ?? listing) as { aliases?: Record<string, string> }).aliases ?? {};
       if (mppRegistry && options.mpp?.resolveTarget) {
-        const hasBearer = /^\s*Bearer\s+/i.test(request.headers.get('authorization') ?? '');
+        const hasNonPaymentAuth =
+          Boolean((request.headers.get('authorization') ?? '').trim()) && !hasPaymentSchemeHeader(request);
         const mppActive = mppRegistry.enabledAdapters().length > 0;
         // Strictly inert when HEATSHOT_MPP_ENABLED is off: normal unauthenticated requests fall through to OAuth 401;
         // explicit Payment credentials while disabled fail closed with 403 mpp_disabled.
-        if ((mppActive && !hasBearer) || hasPaymentSchemeHeader(request)) {
+        if ((mppActive && !hasNonPaymentAuth) || hasPaymentSchemeHeader(request)) {
           const clone = request.clone();
           const bodyText = request.method === 'GET' || request.method === 'HEAD' ? '' : await clone.text();
           const target = options.mpp.resolveTarget(request, bodyText);
@@ -476,7 +477,7 @@ export function createHeatshotMcpRouter(options: ServerOptions = {}): McpVariant
             if (mppActive) {
               const invalidToolResponse = preValidateMcpToolCall(bodyText, variantRuntime.tools, rawAliases);
               if (invalidToolResponse) {
-                return invalidToolResponse;
+                return withCorsHeaders(invalidToolResponse);
               }
             }
             const outcome = await mppRegistry.handlePaymentGate(
@@ -499,7 +500,7 @@ export function createHeatshotMcpRouter(options: ServerOptions = {}): McpVariant
                 return variantRuntime.fetch(request);
               },
             );
-            return outcome.response;
+            return withCorsHeaders(outcome.response);
           }
         }
       }

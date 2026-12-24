@@ -3,6 +3,36 @@
   "rule": "text, then (when any argument is a string not empty after trimming) '\\n' + task_heading + '\\n\\n' + one '- <label>: <trimmed value>' line per given argument in the arguments' order, joined by '\\n', + '\\n'; trimming is JavaScript's String.prototype.trim(); unknown arguments are ignored",
   "cases": [
     {
+      "prompt": "ad-audit",
+      "arguments": {},
+      "appended": ""
+    },
+    {
+      "prompt": "ad-audit",
+      "arguments": {
+        "design": " https://example.com/pricing ",
+        "goal": "Start a free trial",
+        "context": "Phone visitors, first visit\nand returning ones"
+      },
+      "appended": "\n# The task\n\n- Page or design: https://example.com/pricing\n- Goal: Start a free trial\n- Context: Phone visitors, first visit\nand returning ones\n"
+    },
+    {
+      "prompt": "ad-audit",
+      "arguments": {
+        "goal": "  \t",
+        "context": "﻿brand new visitors　"
+      },
+      "appended": "\n# The task\n\n- Context: brand new visitors\n"
+    },
+    {
+      "prompt": "ad-audit",
+      "arguments": {
+        "design": "\u001cscreenshot.png\u001f",
+        "unknown": "ignored"
+      },
+      "appended": "\n# The task\n\n- Page or design: \u001cscreenshot.png\u001f\n"
+    },
+    {
       "prompt": "design-loop",
       "arguments": {},
       "appended": ""

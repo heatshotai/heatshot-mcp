@@ -111,11 +111,11 @@ export function exampleFix(args: unknown, example: Record<string, unknown>): str
 }
 
 /** The values the caller sent that must never come back: the connector's key, an address's user name and password. */
-function secretsOf(a: Args): string[] {
+export function secretsOf(a: Args): string[] {
   const out: string[] = [];
   const key = a?.connector?.api_key;
   if (typeof key === 'string' && key.length >= 4) out.push(key);
-  for (const v of [a?.url, a?.connector?.host, a?.recording_url]) {
+  for (const v of [a?.url, a?.connector?.host, a?.recording_url, a?.video_url]) {
     if (typeof v !== 'string') continue;
     const m = /^[A-Za-z][A-Za-z0-9+.-]*:\/\/([^/?#@]*)@/.exec(v);
     if (m) for (const part of decodeSafe(m[1]).split(':')) if (part.length >= 3) out.push(part);

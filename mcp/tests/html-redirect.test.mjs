@@ -1,5 +1,5 @@
 // Content-negotiated GET /mcp handling (S-234): browser/crawler HTML requests receive a 301 redirect to
-// https://heatshot.ai/ while MCP Streamable HTTP / JSON / empty-Accept / wildcard GET requests keep strict 405 + Allow: POST.
+// https://heatshot.ai/mcp while MCP Streamable HTTP / JSON / empty-Accept / wildcard GET & HEAD requests keep strict 405 + Allow: POST.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fakeApi, mcpServer } from './helpers.mjs';
@@ -8,7 +8,7 @@ test('GET /mcp redirects HTML browsers with 301 while preserving strict 405 for 
   const api = await fakeApi(t);
   const url = await mcpServer(t, api.url);
 
-  // Browser / crawler HTML request -> 301 Moved Permanently to https://heatshot.ai/
+  // Browser / crawler HTML request -> 301 Moved Permanently to https://heatshot.ai/mcp
   {
     const res = await fetch(url, {
       method: 'GET',
@@ -16,7 +16,7 @@ test('GET /mcp redirects HTML browsers with 301 while preserving strict 405 for 
       redirect: 'manual',
     });
     assert.equal(res.status, 301);
-    assert.equal(res.headers.get('location'), 'https://heatshot.ai/');
+    assert.equal(res.headers.get('location'), 'https://heatshot.ai/mcp');
     assert.equal(res.headers.get('vary'), 'Accept');
   }
 
@@ -42,14 +42,14 @@ test('GET /mcp redirects HTML browsers with 301 while preserving strict 405 for 
     assert.equal(body.error?.code, -32000, `${label} should return JSON-RPC -32000`);
   }
 
-  // DELETE with HTML Accept still returns 405
-  {
+  // HEAD and DELETE with HTML Accept still return 405 + Allow: POST
+  for (const method of ['HEAD', 'DELETE']) {
     const res = await fetch(url, {
-      method: 'DELETE',
+      method,
       headers: { Accept: 'text/html,application/xhtml+xml,*/*' },
       redirect: 'manual',
     });
-    assert.equal(res.status, 405);
-    assert.equal(res.headers.get('allow'), 'POST');
+    assert.equal(res.status, 405, `${method} should return 405`);
+    assert.equal(res.headers.get('allow'), 'POST', `${method} should return Allow: POST`);
   }
 });

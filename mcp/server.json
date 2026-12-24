@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "ai.heatshot/mcp",
   "title": "Heatshot",
-  "description": "AI UX testing, attention heatmaps & design benchmarking via MCP and API.",
-  "version": "1.1.2",
+  "description": "AI UX testing and design benchmarking: 20 MCP tools for visits, heatmaps, ads, and video hooks.",
+  "version": "1.2.0",
   "websiteUrl": "https://heatshot.ai",
   "repository": {
     "url": "https://github.com/heatshotai/heatshot-mcp",
@@ -36,7 +36,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@heatshotai/mcp",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"

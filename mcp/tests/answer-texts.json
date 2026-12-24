@@ -61,7 +61,7 @@
  "- analyze_url {\"url\": \"https://example.com\", \"viewports\": [\"desktop\"], \"max_screens\": 4}: the desktop page analysed down to 3600 px of its 4687 px (4 screens, the most one page analysis takes; this answer has 3).",
  "Variant \"b\" against the control: better on target's share (the goal); target's share 4.0% (+1.0 pts). All words on it 13 -> 15.",
  "[medium] COMPETING_AREAS: two areas compete for the most attention: area 2 (peaking on e3 image, 19% of attention) and area 1 (peaking on e1 heading \"Start in a minute.\", 18% of attention), the shares of their peak regions.",
- "- get_inspiration {\"analysis_id\": \"an_1\", \"finding\": \"COMPETING_AREAS\"}: real examples of the same kind of screen that do better on COMPETING_AREAS, with the numbers behind each.",
+ "- get_inspiration {\"analysis_id\": \"an_1\", \"finding\": \"COMPETING_AREAS\"}: examples of the same kind that do better on COMPETING_AREAS, with the numbers behind each.",
  "#1 \"hero photo\" (weight 50, image): seen 1st of your areas; listed before \"headline\" because it holds 6.4 times its first-second share, though \"headline\" holds an earlier attention area; typical for images of its size",
  "Nothing has been sent yet. This server cannot read files on your machine: run the command in a shell on the machine that has the file; it sends the file. Only then make next_tool_call. The command carries no key; the link takes this one file once, within 15 minutes.",
  "Nothing is sent until the command runs: send the file with it, then pass upload_id to an analysis (next_tool_call). The link takes one file, once.",

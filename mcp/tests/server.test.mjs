@@ -66,14 +66,14 @@ test('with accounts and refunds on, send_feedback alone ends with the refund dis
 // or not, as its agent tool); none on the free reads; true on send_feedback (the parity spec's D5, a departure: a
 // repeat replaces its one record); read-only all but four
 const IDEMPOTENT_FALSE = new Set(['simulate_visit', 'step_simulation', 'analyze_image', 'analyze_url', 'compare_variants',
-  'rank_preference', 'get_inspiration', 'submit_batch', 'open_upload', 'import_file', 'analyze_session']);
-// queues a job; creates a record; queues a simulation or real-visit job (on every client)
-const NOT_READ_ONLY = new Set(['simulate_visit', 'step_simulation', 'submit_batch', 'send_feedback', 'analyze_session']);
+  'rank_preference', 'get_inspiration', 'submit_batch', 'open_upload', 'import_file', 'analyze_session', 'analyze_video']);
+// queues a job; creates a record; queues a simulation or real-visit or video job (on every client)
+const NOT_READ_ONLY = new Set(['simulate_visit', 'step_simulation', 'submit_batch', 'send_feedback', 'analyze_session', 'analyze_video']);
 
 test('the annotations follow the reference\'s rule: read-only unless a job or a record, idempotentHint false where a repeat counts again', async (t) => {
   const api = await fakeApi(t);
   const tools = (await rpc(await mcpServer(t, api.url), 'tools/list')).body.result.tools;
-  assert.equal(tools.length, 19);                // the 16 + simulate_visit (S-170) + analyze_session (S-173) + step_simulation (S-258)
+  assert.equal(tools.length, 20);                // the 16 + simulate_visit (S-170) + analyze_session (S-173) + step_simulation (S-258) + analyze_video (S-092)
   assert.ok(tools.some((x) => x.name === 'simulate_visit'));
   assert.ok(tools.some((x) => x.name === 'step_simulation'));
   assert.ok(tools.some((x) => x.name === 'analyze_session'));
@@ -215,7 +215,14 @@ test('argument refusals are word for word the Python server\'s (the exported cas
   const schemas = Object.fromEntries(listing.tools.map((t) => [t.name, t.inputSchema]));
   assert.ok(cases.length >= 10);
   // a valid call (text null) is refused by neither server; the teaching cases (S-171) are refused by both alike
-  for (const c of cases) assert.equal(refusal(c.tool, schemas[c.tool], c.arguments, listing.aliases) ?? null, c.text, JSON.stringify(c.arguments));
+  for (const c of cases) {
+    const args = { ...c.arguments };
+    if (c.after) {                                           // a long list: `after` = [argument, item, how often it stands first]
+      const [name, item, times] = c.after;
+      args[name] = [...Array(times).fill(item), ...args[name]];
+    }
+    assert.equal(refusal(c.tool, schemas[c.tool], args, listing.aliases) ?? null, c.text, JSON.stringify(c.arguments));
+  }
 });
 
 test('each API call names its tool and argument shape (never values); the layer\'s own refusals go to the refusal log', async (t) => {
