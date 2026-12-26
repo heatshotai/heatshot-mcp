@@ -192,9 +192,13 @@ export async function simulateVisitCall(
 ): Promise<ContentResult> {
   if (!args.url && !args.survey_id && !args.local_survey_upload_id) {
     throw new UserError(
-      'bad_arguments: simulate_visit requires url, survey_id or local_survey_upload_id.\n' +
-        'Fix: simulate_visit {"url": "https://example.com"} (a page on this machine: open_upload {"file_type": "zip"})\n' +
-        'Repeating this call unchanged will not help.'
+      api.profile === 'directory'
+        ? 'bad_arguments: simulate_visit requires url or survey_id.\n' +
+            'Fix: simulate_visit {"url": "https://example.com"}\n' +
+            'Repeating this call unchanged will not help.'
+        : 'bad_arguments: simulate_visit requires url, survey_id or local_survey_upload_id.\n' +
+            'Fix: simulate_visit {"url": "https://example.com"} (a page on this machine: open_upload {"file_type": "zip"})\n' +
+            'Repeating this call unchanged will not help.'
     );
   }
   const effectiveOpts: SimulateVisitOptions = { ...testOverrides, ...opts };

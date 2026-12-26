@@ -436,21 +436,44 @@ export function isChatGptHtmlRequest(
 }
 
 /**
+ * Canonicalize a stablecoin transaction reference: lowercases EVM `0x`-prefixed 64-hex hashes
+ * (`tempo_usdc`) so mixed-case hex variants cannot bypass replay detection or idempotency keys
+ * (E-047 S-317, sub-2 F-bf3e8f5131). Preserves case-sensitive Base58 Solana signatures verbatim.
+ */
+export function canonicalizeStablecoinTxRef(
+  txHash: string,
+  rail?: 'tempo_usdc' | 'solana_usdc',
+): string {
+  const trimmed = txHash.trim();
+  if (!trimmed) return trimmed;
+  if (rail === 'solana_usdc') return trimmed;
+  if (EVM_TX_HASH_RE.test(trimmed)) {
+    return trimmed.toLowerCase();
+  }
+  return trimmed;
+}
+
+/**
  * Extract a push-mode stablecoin transaction hash from a credential payload.
  * Supports real `mppx@0.23.5` push-mode `{ type: "hash", hash: "0x..." }` as well as explicit
  * `tx_hash` / `txHash` / `hash` / `signature` (when `type !== "transaction"`).
  * NEVER fabricates a SHA-256 hash from an unsubmitted pull-mode `{ type: "transaction", signature }` payload!
  */
-export function extractStablecoinTxRef(payload: Record<string, unknown>): string | undefined {
+export function extractStablecoinTxRef(
+  payload: Record<string, unknown>,
+  rail?: 'tempo_usdc' | 'solana_usdc',
+): string | undefined {
   if (payload.type === 'transaction') {
     return undefined;
   }
   if (payload.type === 'hash' && typeof payload.hash === 'string' && payload.hash.trim()) {
-    return payload.hash.trim();
+    return canonicalizeStablecoinTxRef(payload.hash, rail);
   }
   for (const key of ['tx_hash', 'txHash', 'hash', 'signature'] as const) {
     const val = payload[key];
-    if (typeof val === 'string' && val.trim()) return val.trim();
+    if (typeof val === 'string' && val.trim()) {
+      return canonicalizeStablecoinTxRef(val, rail);
+    }
   }
   return undefined;
 }
@@ -612,8 +635,10 @@ export function validateHeatshotPaymentIntent(
     }
   }
   if (expected.txHash !== undefined) {
-    const piTx = typeof meta.heatshot_tx_hash === 'string' ? meta.heatshot_tx_hash.trim() : '';
-    if (!piTx || !constantTimeEqual(piTx, expected.txHash)) {
+    const rawPiTx = typeof meta.heatshot_tx_hash === 'string' ? meta.heatshot_tx_hash.trim() : '';
+    const piTx = expected.rail === 'tempo_usdc' ? canonicalizeStablecoinTxRef(rawPiTx, 'tempo_usdc') : rawPiTx;
+    const expTx = expected.rail === 'tempo_usdc' ? canonicalizeStablecoinTxRef(expected.txHash, 'tempo_usdc') : expected.txHash;
+    if (!piTx || !constantTimeEqual(piTx, expTx)) {
       return {
         ok: false,
         code: 'tx_hash_mismatch',
@@ -766,6 +791,7 @@ export class StripeRestMppBackend implements StripeMppBackend {
       return this.retrievePaymentIntent(input.paymentIntentId);
     }
     const stripeNetwork = input.rail === 'tempo_usdc' ? 'tempo' : 'solana';
+    const canonicalTxHash = canonicalizeStablecoinTxRef(input.txHash, input.rail);
     const form: Record<string, string> = {
       amount: String(input.amountCents),
       currency: input.currency.toLowerCase(),
@@ -774,18 +800,18 @@ export class StripeRestMppBackend implements StripeMppBackend {
       'payment_method_data[type]': 'crypto',
       'payment_method_options[crypto][mode]': 'transaction_verification',
       'payment_method_options[crypto][transaction_verification_options][network]': stripeNetwork,
-      'payment_method_options[crypto][transaction_verification_options][transaction_hash]': input.txHash,
+      'payment_method_options[crypto][transaction_verification_options][transaction_hash]': canonicalTxHash,
       'metadata[heatshot]': '1',
       'metadata[heatshot_rail]': 'mpp',
       'metadata[heatshot_mpp_rail]': input.rail,
       'metadata[heatshot_challenge_id]': input.challengeId,
-      'metadata[heatshot_tx_hash]': input.txHash,
+      'metadata[heatshot_tx_hash]': canonicalTxHash,
       'metadata[heatshot_tool_or_route]': input.toolOrRoute,
       'metadata[heatshot_request_hash]': input.requestHash,
       'metadata[hosted_fee_payer]': 'true',
       'metadata[machine_payment]': 'true',
     };
-    return this.request('POST', '/v1/payment_intents', form, `heatshot-mpp-${input.txHash}`);
+    return this.request('POST', '/v1/payment_intents', form, `heatshot-mpp-${canonicalTxHash}`);
   }
 }
 
@@ -795,10 +821,10 @@ function normalizeRefList(refs: string | string[] | undefined): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
   for (const r of arr) {
-    const trimmed = r?.trim();
-    if (trimmed && !seen.has(trimmed)) {
-      seen.add(trimmed);
-      out.push(trimmed);
+    const canonical = r ? canonicalizeStablecoinTxRef(r) : '';
+    if (canonical && !seen.has(canonical)) {
+      seen.add(canonical);
+      out.push(canonical);
     }
   }
   return out;
@@ -869,20 +895,23 @@ export class InMemoryMppSettlementStore implements MppSettlementStore {
     | { ok: true; record?: MppSettlementRecord }
     | { ok: false; code: 'challenge_replayed' | 'payment_ref_replayed' }
   > {
-    const prevChallenge = this.byChallenge.get(record.challengeId);
+    const canonicalPaymentRef = canonicalizeStablecoinTxRef(record.paymentRef);
+    const normalizedRecord: MppSettlementRecord =
+      canonicalPaymentRef === record.paymentRef ? record : { ...record, paymentRef: canonicalPaymentRef };
+    const prevChallenge = this.byChallenge.get(normalizedRecord.challengeId);
     if (prevChallenge) {
-      this.clearInFlight(record.challengeId, record.paymentRef);
+      this.clearInFlight(normalizedRecord.challengeId, normalizedRecord.paymentRef);
       return { ok: false, code: 'challenge_replayed' };
     }
-    const prevRef = this.byPaymentRef.get(record.paymentRef);
+    const prevRef = this.byPaymentRef.get(normalizedRecord.paymentRef);
     if (prevRef) {
-      this.clearInFlight(record.challengeId, record.paymentRef);
+      this.clearInFlight(normalizedRecord.challengeId, normalizedRecord.paymentRef);
       return { ok: false, code: 'payment_ref_replayed' };
     }
-    this.byChallenge.set(record.challengeId, record);
-    this.byPaymentRef.set(record.paymentRef, record);
-    this.clearInFlight(record.challengeId, record.paymentRef);
-    return { ok: true, record };
+    this.byChallenge.set(normalizedRecord.challengeId, normalizedRecord);
+    this.byPaymentRef.set(normalizedRecord.paymentRef, normalizedRecord);
+    this.clearInFlight(normalizedRecord.challengeId, normalizedRecord.paymentRef);
+    return { ok: true, record: normalizedRecord };
   }
 
   async release(challengeId: string, paymentRefs?: string | string[]): Promise<void> {
@@ -894,7 +923,7 @@ export class InMemoryMppSettlementStore implements MppSettlementStore {
   }
 
   async getByPaymentRef(paymentRef: string): Promise<MppSettlementRecord | undefined> {
-    return this.byPaymentRef.get(paymentRef);
+    return this.byPaymentRef.get(canonicalizeStablecoinTxRef(paymentRef));
   }
 }
 
@@ -1640,7 +1669,7 @@ export class StripeMppAdapter implements PaymentAdapter {
         paymentRef = payload.payment_intent_id.trim();
       }
     } else {
-      paymentRef = extractStablecoinTxRef(payload);
+      paymentRef = extractStablecoinTxRef(payload, opaque.rail);
       if (typeof payload.payment_intent_id === 'string' && payload.payment_intent_id.trim()) {
         auxiliaryRefs.push(payload.payment_intent_id.trim());
       }
@@ -1819,7 +1848,7 @@ export class StripeMppAdapter implements PaymentAdapter {
                 retryable: false,
               };
             }
-            txHash = rawHash;
+            txHash = canonicalizeStablecoinTxRef(rawHash, rail);
           } catch (broadcastErr) {
             await this.store.release(credential.challengeId, claimRefs);
             const rawMsg = broadcastErr instanceof Error ? broadcastErr.message : 'Transaction broadcast failed';
@@ -1832,7 +1861,7 @@ export class StripeMppAdapter implements PaymentAdapter {
             };
           }
         } else {
-          txHash = extractStablecoinTxRef(payload) ?? '';
+          txHash = extractStablecoinTxRef(payload, rail) ?? '';
           if (!txHash) {
             await this.store.release(credential.challengeId, claimRefs);
             return {

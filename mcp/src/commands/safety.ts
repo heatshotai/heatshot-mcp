@@ -317,6 +317,8 @@ export interface MutationShieldOptions {
   pageUrl?: string;
   action?: "abort" | "fulfill_204";
   onBlocked?: (event: BlockedMutationEvent) => void;
+  /** Optional custom --header values injected ONLY on exact target-origin hops of allowed requests (never cross-origin redirects). */
+  targetHeaders?: Record<string, string>;
 }
 
 export interface MutationShieldHandle {
@@ -939,6 +941,66 @@ export async function installMutationShield(
     }
   };
 
+  const targetHeaders =
+    options.targetHeaders && Object.keys(options.targetHeaders).length > 0
+      ? options.targetHeaders
+      : null;
+  let targetOrigin: string | null = null;
+  if (options.pageUrl) {
+    try {
+      const pu = new URL(options.pageUrl);
+      if ((pu.protocol === "http:" || pu.protocol === "https:") && pu.origin !== "null") {
+        targetOrigin = pu.origin;
+      }
+    } catch {
+      targetOrigin = null;
+    }
+  }
+  const targetHeaderLower = new Set(
+    targetHeaders ? Object.keys(targetHeaders).map((k) => k.toLowerCase()) : [],
+  );
+
+  const buildScopedHeaders = (
+    base: Record<string, string>,
+    hopUrl: string,
+    isCrossOriginHop: boolean,
+  ): Record<string, string> => {
+    let hopOrigin: string | null = null;
+    try {
+      const hu = new URL(hopUrl);
+      if ((hu.protocol === "http:" || hu.protocol === "https:") && hu.origin !== "null") {
+        hopOrigin = hu.origin;
+      }
+    } catch {
+      hopOrigin = null;
+    }
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(base || {})) {
+      const lk = k.toLowerCase();
+      if (isCrossOriginHop) {
+        if (
+          lk === "host" ||
+          lk === "authorization" ||
+          lk === "cookie" ||
+          lk === "proxy-authorization" ||
+          targetHeaderLower.has(lk)
+        ) {
+          continue;
+        }
+      }
+      out[k] = v;
+    }
+    if (!isCrossOriginHop && targetHeaders && targetOrigin && hopOrigin === targetOrigin) {
+      const lowerToKey = new Map(Object.keys(out).map((k) => [k.toLowerCase(), k]));
+      for (const [k, v] of Object.entries(targetHeaders)) {
+        const prev = lowerToKey.get(k.toLowerCase());
+        if (prev && prev !== k) delete out[prev];
+        out[k] = v;
+      }
+    }
+    return out;
+  };
+
   const handler = async (route: PlaywrightRouteLike, request: PlaywrightRequestLike): Promise<void> => {
     const req = request ?? route.request();
     const method = (req.method() || "").trim().toUpperCase();
@@ -952,12 +1014,20 @@ export async function installMutationShield(
     }
 
     // For strict-loopback --allow-read-post, NEVER let Chromium silently follow 307/308
-    // redirects to a non-loopback target (Playwright route handlers do not re-fire on redirects).
+    // redirects to a non-loopback target (Playwright route handlers do not re-fire on redirects),
+    // and NEVER carry injected --header / Authorization / Cookie across cross-origin loopback hops.
     if (verdict.reason === "allow_read_post_localhost" && typeof route.fetch === "function") {
       try {
         let currentUrl = url;
         let currentMethod = method;
         const postData = typeof req.postDataBuffer === "function" ? req.postDataBuffer() ?? undefined : undefined;
+        const baseReqHeaders = typeof req.headers === "function" ? req.headers() : {};
+        let initialOrigin: string | null = null;
+        try {
+          initialOrigin = new URL(url).origin;
+        } catch {
+          initialOrigin = null;
+        }
 
         for (let hop = 0; hop <= MAX_READ_POST_REDIRECTS; hop++) {
           if (currentMethod !== "GET" && !isStrictLoopbackUrl(currentUrl)) {
@@ -970,9 +1040,18 @@ export async function installMutationShield(
             );
             return;
           }
+          let curOrigin: string | null = null;
+          try {
+            curOrigin = new URL(currentUrl).origin;
+          } catch {
+            curOrigin = null;
+          }
+          const isCrossOriginHop = hop > 0 && (!initialOrigin || curOrigin !== initialOrigin);
+          const hopHeaders = buildScopedHeaders(baseReqHeaders, currentUrl, isCrossOriginHop);
           const resp = await route.fetch({
             url: currentUrl,
             method: currentMethod,
+            headers: hopHeaders,
             ...(currentMethod === "POST" && postData !== undefined ? { postData } : {}),
             maxRedirects: 0,
           });

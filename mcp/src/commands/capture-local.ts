@@ -7,6 +7,7 @@
  */
 
 import { execFileSync, spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
@@ -215,6 +216,103 @@ function validateUploadUrl(raw: string, label: string): string {
   return validateUrlCommon(raw, label).trimmed;
 }
 
+const SAFE_CROSS_ORIGIN_FETCH_HEADERS = new Set([
+  'accept',
+  'accept-encoding',
+  'accept-language',
+  'cache-control',
+  'pragma',
+  'user-agent',
+  'x-heatshot-surface',
+]);
+const MANUAL_REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+const MAX_MANUAL_REDIRECTS = 5;
+
+/**
+ * Self-contained manual-redirect fetch helper matching `http.ts:cliFetchJson` policy
+ * (keeps `capture-local.js` standalone-importable without sibling modules; E-047 S-317, F-3d03f20f1b).
+ */
+async function safeManualFetch(
+  url: string,
+  options: {
+    method: 'GET' | 'POST';
+    headers?: Record<string, string>;
+    body?: string;
+    signal?: AbortSignal;
+    fetcher?: typeof fetch;
+  },
+): Promise<Response> {
+  validateUrlCommon(url, 'Request URL');
+  const fetcher = options.fetcher ?? globalThis.fetch;
+  let currentUrl = url;
+  let currentParsed = new URL(currentUrl);
+  let currentMethod: 'GET' | 'POST' = options.method;
+  let currentBody = options.body;
+  const currentHeaders: Record<string, string> = { ...(options.headers ?? {}) };
+
+  for (let hop = 0; hop <= MAX_MANUAL_REDIRECTS; hop += 1) {
+    const res = await fetcher(currentUrl, {
+      method: currentMethod,
+      headers: currentHeaders,
+      body: currentBody,
+      redirect: 'manual',
+      ...(options.signal ? { signal: options.signal } : {}),
+    });
+
+    if (!MANUAL_REDIRECT_STATUSES.has(res.status)) {
+      return res;
+    }
+
+    await res.body?.cancel?.().catch(() => {});
+    const location = res.headers.get('location')?.trim();
+    if (!location) {
+      throw new Error(`Refused HTTP ${res.status} redirect with missing Location header`);
+    }
+    if (hop >= MAX_MANUAL_REDIRECTS) {
+      throw new Error(`Refused redirect: exceeded maximum of ${MAX_MANUAL_REDIRECTS} hops`);
+    }
+    let nextParsed: URL;
+    try {
+      nextParsed = new URL(location, currentUrl);
+    } catch {
+      throw new Error(`Refused HTTP ${res.status} redirect to invalid Location URL`);
+    }
+    validateUrlCommon(nextParsed.toString(), 'Redirect URL');
+    if (currentParsed.protocol === 'https:' && nextParsed.protocol !== 'https:') {
+      throw new Error(
+        `Refused HTTP ${res.status} redirect: protocol downgrade from https: to ${nextParsed.protocol} is forbidden`,
+      );
+    }
+    const crossOrigin = nextParsed.origin !== currentParsed.origin;
+    if (crossOrigin) {
+      if (res.status === 307 || res.status === 308) {
+        throw new Error(
+          `Refused cross-origin HTTP ${res.status} redirect from ${currentParsed.origin} to ${nextParsed.origin}`,
+        );
+      }
+      const hasSensitive = Object.keys(currentHeaders).some(
+        (k) => !SAFE_CROSS_ORIGIN_FETCH_HEADERS.has(k.toLowerCase()),
+      );
+      if (hasSensitive || currentBody !== undefined || currentMethod !== 'GET') {
+        throw new Error(
+          `Refused cross-origin HTTP ${res.status} redirect for authenticated or body-bearing request from ${currentParsed.origin} to ${nextParsed.origin}`,
+        );
+      }
+    }
+    if ((res.status === 301 || res.status === 302 || res.status === 303) && currentMethod !== 'GET') {
+      currentMethod = 'GET';
+      currentBody = undefined;
+      for (const k of Object.keys(currentHeaders)) {
+        if (k.toLowerCase() === 'content-type') delete currentHeaders[k];
+      }
+    }
+    currentUrl = nextParsed.toString();
+    currentParsed = nextParsed;
+  }
+
+  throw new Error(`Refused redirect: exceeded maximum of ${MAX_MANUAL_REDIRECTS} hops`);
+}
+
 function getFallbackCredentialsPath(env: NodeJS.ProcessEnv): string {
   if (env.XDG_CONFIG_HOME?.trim()) {
     return path.join(env.XDG_CONFIG_HOME.trim(), 'heatshot', 'credentials.json');
@@ -315,8 +413,9 @@ export function isSandboxLaunchError(err: unknown): boolean {
 }
 
 /**
- * Resolve `playwright-core` (or `playwright`) from `$PLAYWRIGHT_CORE`, local `node_modules`,
- * npm global root, or `$HOME/.local/lib/node_modules`, matching `capture-survey.mjs`.
+ * Resolve `playwright-core` (or `playwright`) from `$PLAYWRIGHT_CORE`, package-anchored
+ * dependencies, npm global root, or `$HOME/.local/lib/node_modules`.
+ * Never resolves from untrusted `cwd/node_modules` (E-047 S-317, F-d4a9de87a6).
  */
 export function resolvePlaywrightCore(opts: {
   env?: NodeJS.ProcessEnv;
@@ -325,15 +424,12 @@ export function resolvePlaywrightCore(opts: {
   load?: (id: string) => any;
 } = {}): any {
   const env = opts.env ?? process.env;
-  const cwd = opts.cwd ?? process.cwd();
   const req = createRequire(import.meta.url);
   const load = opts.load ?? ((id: string) => req(id));
   const tries: Array<string | undefined> = [
     env.PLAYWRIGHT_CORE,
     'playwright-core',
     'playwright',
-    path.join(cwd, 'node_modules/playwright-core'),
-    path.join(cwd, 'node_modules/playwright'),
   ];
   if (typeof opts.npmGlobalRoot === 'string') {
     if (opts.npmGlobalRoot) {
@@ -345,6 +441,7 @@ export function resolvePlaywrightCore(opts: {
   } else {
     try {
       const g = execFileSync('npm', ['root', '-g'], {
+        cwd: os.tmpdir(),
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'ignore'],
       }).trim();
@@ -373,15 +470,27 @@ export function resolvePlaywrightCore(opts: {
   );
 }
 
+function isNoSandboxOptIn(
+  allowNoSandbox?: boolean,
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  if (allowNoSandbox === true) return true;
+  const raw = (env.HEATSHOT_ALLOW_NO_SANDBOX ?? '').trim().toLowerCase();
+  return raw === '1' || raw === 'true';
+}
+
 /**
- * Launch headless Chromium with automatic Linux `--no-sandbox` retry when container
- * user-namespace/SUID/Landlock sandboxing blocks startup (shared with `capture-survey.mjs`).
+ * Launch headless Chromium, failing closed on Linux sandbox errors unless the caller
+ * explicitly opts in via `--no-sandbox` (`allowNoSandbox: true`) or `HEATSHOT_ALLOW_NO_SANDBOX=1`
+ * (E-047 S-317, Primitive F-d770e3f5c8).
  */
 export async function launchChromiumWithFallback(
   chromium: { launch(opts: Record<string, unknown>): Promise<any> },
   opts: {
     platform?: NodeJS.Platform;
     args?: readonly string[];
+    allowNoSandbox?: boolean;
+    env?: NodeJS.ProcessEnv;
     log?: ((msg: string) => void) | null;
   } = {},
 ): Promise<{ browser: any; sandbox_fallback: boolean }> {
@@ -400,12 +509,20 @@ export async function launchChromiumWithFallback(
     String((e && typeof e === 'object' && 'message' in e ? (e as Error).message : e) || 'unknown error').split('\n')[0];
 
   if (platform === 'linux' && errors.some(isSandboxLaunchError)) {
+    const sandboxErr = errors.find(isSandboxLaunchError) ?? errors[errors.length - 1];
+    if (!isNoSandboxOptIn(opts.allowNoSandbox, opts.env)) {
+      throw new LocalCaptureError(
+        'sandbox_launch_failed',
+        `Chromium sandbox launch failed on Linux (${firstLine(sandboxErr)}). Automatic --no-sandbox fallback is disabled by default.`,
+        'Enable Linux user namespaces or configure the Chromium SUID sandbox. If running inside an isolated container where Chromium sandboxing is unavailable, explicitly opt in with --no-sandbox or HEATSHOT_ALLOW_NO_SANDBOX=1.',
+      );
+    }
     const retryArgs = [...baseArgs, ...NO_SANDBOX_LAUNCH_ARGS];
     let lastRetry: unknown = null;
     for (const channelOpt of [{ channel: 'chrome' }, {}]) {
       try {
         const browser = await chromium.launch({ ...channelOpt, headless: true, args: retryArgs });
-        if (opts.log) opts.log('browser launched with --no-sandbox fallback');
+        if (opts.log) opts.log('browser launched with --no-sandbox (explicit opt-in)');
         return { browser, sandbox_fallback: true };
       } catch (e) {
         lastRetry = e;
@@ -413,7 +530,7 @@ export async function launchChromiumWithFallback(
     }
     throw new LocalCaptureError(
       'sandbox_launch_failed',
-      `Chromium failed to launch even after --no-sandbox retry: ${firstLine(lastRetry)}`,
+      `Chromium failed to launch even after explicit --no-sandbox retry: ${firstLine(lastRetry)}`,
       'Install Chromium and its system libraries: npx playwright-core install chromium && npx playwright-core install-deps chromium (or install Google Chrome).',
     );
   }
@@ -553,14 +670,16 @@ export function parseHeaderFlags(headers: readonly string[]): {
 }
 
 /**
- * Resolve `render/play_clock.js` when running inside the Heatshot repo (optional for standalone npm builds).
+ * Resolve `play_clock.js` strictly from package-bundled `mcp/dist/assets/` or monorepo-relative
+ * paths anchored to `import.meta.url`. Never searches untrusted `cwd` (E-047 S-317, F-d4a9de87a6).
  */
-export function resolvePlayClockPath(cwd: string): string | null {
+export function resolvePlayClockPath(_cwd?: string): string | null {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const candidates = [
+    path.resolve(here, '../assets/play_clock.js'),
+    path.resolve(here, '../../assets/play_clock.js'),
     path.resolve(here, '../../../render/play_clock.js'),
     path.resolve(here, '../../render/play_clock.js'),
-    path.resolve(cwd, 'render/play_clock.js'),
   ];
   for (const c of candidates) {
     if (fs.existsSync(c)) return c;
@@ -568,19 +687,24 @@ export function resolvePlayClockPath(cwd: string): string | null {
   return null;
 }
 
-export function resolveCaptureScriptPath(env: NodeJS.ProcessEnv, cwd: string): string | null {
+/**
+ * Resolve `capture-survey.mjs` from explicit `HEATSHOT_CAPTURE_SURVEY_PATH` override,
+ * package-bundled `mcp/dist/assets/`, or monorepo-relative paths anchored to `import.meta.url`.
+ * Never searches untrusted `cwd` (E-047 S-317, F-d4a9de87a6).
+ */
+export function resolveCaptureScriptPath(env: NodeJS.ProcessEnv, cwd?: string): string | null {
   const override = env.HEATSHOT_CAPTURE_SURVEY_PATH?.trim();
   if (override) {
-    const resolved = path.resolve(cwd, override);
+    const resolved = path.resolve(cwd ?? process.cwd(), override);
     return fs.existsSync(resolved) ? resolved : null;
   }
   const here = path.dirname(fileURLToPath(import.meta.url));
   const candidates = [
-    path.resolve(here, '../../../tools/local-survey/capture-survey.mjs'),
-    path.resolve(here, '../../tools/local-survey/capture-survey.mjs'),
+    path.resolve(here, '../assets/capture-survey.mjs'),
     path.resolve(here, '../../assets/capture-survey.mjs'),
     path.resolve(here, '../capture-survey.mjs'),
-    path.resolve(cwd, 'tools/local-survey/capture-survey.mjs'),
+    path.resolve(here, '../../../tools/local-survey/capture-survey.mjs'),
+    path.resolve(here, '../../tools/local-survey/capture-survey.mjs'),
   ];
   for (const candidate of candidates) {
     if (fs.existsSync(candidate)) return candidate;
@@ -604,6 +728,7 @@ interface ParsedCaptureArgs {
   mask?: string;
   label?: string;
   keepZip: boolean;
+  noSandbox: boolean;
   out?: string;
   json: boolean;
   dryRun: boolean;
@@ -632,7 +757,7 @@ const VALUE_FLAGS = new Set([
   'auth-url',
 ]);
 
-const BOOL_FLAGS = new Set(['desktop', 'mobile', 'both', 'keep-zip', 'json', 'dry-run', 'yes', 'help']);
+const BOOL_FLAGS = new Set(['desktop', 'mobile', 'both', 'keep-zip', 'no-sandbox', 'json', 'dry-run', 'yes', 'help']);
 
 function parseCaptureArgs(
   argv: readonly string[],
@@ -644,6 +769,7 @@ function parseCaptureArgs(
     both: false,
     headers: [],
     keepZip: false,
+    noSandbox: false,
     json: Boolean(globalFlags.json),
     dryRun: Boolean(globalFlags.dryRun),
     yes: Boolean(globalFlags.yes),
@@ -690,6 +816,7 @@ function parseCaptureArgs(
       else if (key === 'mobile') out.mobile = true;
       else if (key === 'both') out.both = true;
       else if (key === 'keep-zip') out.keepZip = true;
+      else if (key === 'no-sandbox') out.noSandbox = true;
       else if (key === 'json') out.json = true;
       else if (key === 'dry-run') out.dryRun = true;
       else if (key === 'yes') out.yes = true;
@@ -927,7 +1054,7 @@ export const CAPTURE_LOCAL_USAGE =
   'heatshot capture-local <url> [--upload <upload_id> | --target-id <upload_id>] ' +
   '[--put-url <url> | --put-url-file <file>] [--viewports desktop,mobile | --desktop | --mobile] ' +
   "[--selectors '<json>'] [--do '<json>'] [--storage-state <file>] [--header 'Name: value'] " +
-  "[--mask '<json>'] [--label '<text>'] [--keep-zip] [--out <path>] [--json] [--dry-run] [--yes] [--api-url <url>]";
+  "[--mask '<json>'] [--label '<text>'] [--keep-zip] [--no-sandbox] [--out <path>] [--json] [--dry-run] [--yes] [--api-url <url>]";
 
 export const captureLocalCommand: CliCommand = {
   name: 'capture-local',
@@ -1214,7 +1341,7 @@ export const captureLocalCommand: CliCommand = {
 
       let linkRes: Response;
       try {
-        linkRes = await fetch(`${apiUrl}/v1/uploads/link`, {
+        linkRes = await safeManualFetch(`${apiUrl}/v1/uploads/link`, {
           method: 'POST',
           headers: {
             Authorization: auth.header,
@@ -1222,6 +1349,7 @@ export const captureLocalCommand: CliCommand = {
             Accept: 'application/json',
           },
           body: JSON.stringify({ file_type: 'zip' }),
+          signal: AbortSignal.timeout(30_000),
         });
       } catch (e) {
         return emitError(
@@ -1323,6 +1451,7 @@ export const captureLocalCommand: CliCommand = {
       ];
       if (p.out) scriptArgs.push('--out', path.resolve(ctx.cwd, p.out));
       if (p.keepZip) scriptArgs.push('--keep-zip');
+      if (p.noSandbox) scriptArgs.push('--no-sandbox');
       if (p.selectors) scriptArgs.push('--selectors', p.selectors);
       if (p.doActions) scriptArgs.push('--do', p.doActions);
       if (resolvedStorageState) scriptArgs.push('--storage-state', resolvedStorageState);
@@ -1341,7 +1470,7 @@ export const captureLocalCommand: CliCommand = {
         }
         let scriptRes: Response;
         try {
-          scriptRes = await fetch(remoteScriptUrl, {
+          scriptRes = await safeManualFetch(remoteScriptUrl, {
             method: 'GET',
             headers: { Accept: 'text/javascript, application/javascript, */*' },
             signal: AbortSignal.timeout(30_000),
@@ -1356,7 +1485,8 @@ export const captureLocalCommand: CliCommand = {
             1,
           );
         }
-        const scriptBody = await scriptRes.text();
+        const scriptBuf = Buffer.from(await scriptRes.arrayBuffer());
+        const scriptBody = scriptBuf.toString('utf8');
         if (!scriptRes.ok || !scriptBody.trim()) {
           return emitError(
             {
@@ -1366,6 +1496,20 @@ export const captureLocalCommand: CliCommand = {
             },
             1,
           );
+        }
+        const expectedSha = scriptRes.headers.get('x-heatshot-sha256')?.trim().toLowerCase();
+        if (expectedSha) {
+          const actualSha = crypto.createHash('sha256').update(scriptBuf).digest('hex');
+          if (!/^[0-9a-f]{64}$/.test(expectedSha) || actualSha !== expectedSha) {
+            return emitError(
+              {
+                code: 'capture_script_integrity_failed',
+                message: `Downloaded capture helper failed x-heatshot-sha256 integrity check (expected ${expectedSha}, got ${actualSha}).`,
+                fix: 'Retry against a trusted --api-url or upgrade @heatshotai/mcp so the bundled helper is used.',
+              },
+              1,
+            );
+          }
         }
         const downloadedPath = path.join(scratchDir, 'capture-survey.mjs');
         const sfd = fs.openSync(
@@ -1382,8 +1526,13 @@ export const captureLocalCommand: CliCommand = {
       }
 
       let runResult: { code: number; stdout: string; stderr: string };
+      const spawnEnv: NodeJS.ProcessEnv = p.noSandbox
+        ? { ...ctx.env, HEATSHOT_ALLOW_NO_SANDBOX: '1' }
+        : ctx.env;
       try {
-        runResult = await spawnCapture(scriptToRun, scriptArgs, ctx.cwd, ctx.env);
+        // Isolate child process in private scratchDir rather than untrusted ctx.cwd (E-047 S-317, X-38d31288f6).
+        // All file arguments (--url, --put-url-file, --out, --storage-state) are already absolute paths.
+        runResult = await spawnCapture(scriptToRun, scriptArgs, scratchDir, spawnEnv);
       } catch (e) {
         return emitError(
           {

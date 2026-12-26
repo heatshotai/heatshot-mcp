@@ -123,6 +123,7 @@ function preValidateMcpToolCall(
   bodyText: string,
   tools: readonly Tool<Session>[],
   aliases: Record<string, string>,
+  profile: McpProfile = DEFAULT_MCP_PROFILE,
 ): Response | null {
   if (!bodyText.trim()) return null;
   let parsed: unknown;
@@ -147,12 +148,16 @@ function preValidateMcpToolCall(
       params.arguments && typeof params.arguments === 'object' && !Array.isArray(params.arguments)
         ? (params.arguments as Record<string, unknown>)
         : {};
-    errText = refusal(name, tool.inputSchema, args, aliases);
+    errText = refusal(name, tool.inputSchema, args, aliases, profile);
     if (!errText && name === 'simulate_visit' && !args.url && !args.survey_id && !args.local_survey_upload_id) {
       errText =
-        'bad_arguments: simulate_visit requires url, survey_id or local_survey_upload_id.\n' +
-        'Fix: simulate_visit {"url": "https://example.com"} (a page on this machine: open_upload {"file_type": "zip"})\n' +
-        'Repeating this call unchanged will not help.';
+        profile === 'directory'
+          ? 'bad_arguments: simulate_visit requires url or survey_id.\n' +
+            'Fix: simulate_visit {"url": "https://example.com"}\n' +
+            'Repeating this call unchanged will not help.'
+          : 'bad_arguments: simulate_visit requires url, survey_id or local_survey_upload_id.\n' +
+            'Fix: simulate_visit {"url": "https://example.com"} (a page on this machine: open_upload {"file_type": "zip"})\n' +
+            'Repeating this call unchanged will not help.';
     }
     if (!errText && name === 'compare_variants' && isVisitCall(args)) {
       errText = visitRefusal(args);
@@ -270,7 +275,7 @@ export function createHeatshotMcpServer(options: ServerOptions = {}): McpRuntime
 
   const runtime = new McpRuntime<Session>({
     name: rawListing.product,
-    version: '0.2.0',
+    version: '0.2.1',
     instructions: resolved.instructions,
     aliases: rawListing.aliases ?? {},
     onRefused: (tool, code, args, session, client) => {
@@ -288,7 +293,8 @@ export function createHeatshotMcpServer(options: ServerOptions = {}): McpRuntime
     logger: options.logger ?? SILENT,
     streamAfterMs: options.streamAfterMs,
     beatMs: options.beatMs,
-    prompts: options.prompts ?? loadPrompts(),
+    prompts: options.prompts ?? (profile === 'directory' ? [] : loadPrompts()),
+    profile,
     authenticate: async (request) => {
       const authorization = request ? (request.headers.get('authorization') ?? undefined) : options.authorization;
       // Stdio without HEATSHOT_API_KEY: allow credential-free MCP introspection (initialize, tools/list, prompts/list)
@@ -366,7 +372,7 @@ export function createHeatshotMcpServer(options: ServerOptions = {}): McpRuntime
         }
         try {
           return await call(args, new ApiClient(apiUrl, session?.authorization, resolveForwardedClient(client.version, session?.client),
-            def.name, args, session?.forwardedFor, lightUrl, variant, session?.resourcePath ?? '/mcp', session?.mppHeaders));
+            def.name, args, session?.forwardedFor, lightUrl, variant, session?.resourcePath ?? '/mcp', session?.mppHeaders, profile));
         } catch (error) {
           // the API refused the credential during the call (revoked, expired): a tool error with the API's words, as
           // the reference answers it (its recovery.ts, CREDENTIAL_INVALID), and the credential leaves the cache across
@@ -475,7 +481,7 @@ export function createHeatshotMcpRouter(options: ServerOptions = {}): McpVariant
           if (target) {
             // When MPP is enabled, validate MCP tools/call tool name & argument schema BEFORE taking payment/settling.
             if (mppActive) {
-              const invalidToolResponse = preValidateMcpToolCall(bodyText, variantRuntime.tools, rawAliases);
+              const invalidToolResponse = preValidateMcpToolCall(bodyText, variantRuntime.tools, rawAliases, resolution.profile);
               if (invalidToolResponse) {
                 return withCorsHeaders(invalidToolResponse);
               }

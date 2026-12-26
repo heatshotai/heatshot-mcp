@@ -25,6 +25,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { redactSecrets, stripControlChars } from './auth-store.js';
+import { cliFetchJson } from './http.js';
 import {
   cleanupHeatshotScratchDir,
   createHeatshotScratchDir,
@@ -264,6 +265,7 @@ export interface InteractiveRunnerOptions {
   maskSelectors?: string[];
   allowReadPost?: boolean;
   allowDangerousSelectors?: boolean;
+  allowNoSandbox?: boolean;
   dwellProbe?: boolean;
   usePlayClock?: boolean;
   extraSecrets?: readonly string[];
@@ -1370,39 +1372,22 @@ async function runnerFetchJson(
     extraSecrets?: readonly string[];
   },
 ): Promise<RunnerHttpResponse> {
-  const headers: Record<string, string> = {
-    accept: 'application/json',
-    'x-heatshot-surface': 'cli',
-    ...(opts.headers ?? {}),
+  // Reuse cliFetchJson so runner API requests enforce redirect:'manual', validateServiceUrl,
+  // HTTPS downgrade blocking, and cross-origin 307/308 & credential-header refusal (F-3d03f20f1b).
+  const res = await cliFetchJson(url, {
+    method: opts.method,
+    headers: opts.headers,
+    body: opts.body,
+    timeoutMs: opts.timeoutMs ?? 60_000,
+    extraSecrets: opts.extraSecrets,
+  });
+  return {
+    ok: res.ok,
+    status: res.status,
+    statusText: res.statusText,
+    text: res.text,
+    data: res.data,
   };
-  let rawBody: string | undefined;
-  if (opts.body !== undefined) {
-    headers['content-type'] = 'application/json';
-    rawBody = JSON.stringify(opts.body);
-  }
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 60_000);
-  try {
-    const res = await fetch(url, {
-      method: opts.method,
-      headers,
-      body: rawBody,
-      signal: controller.signal,
-    });
-    const text = await res.text();
-    let data: any;
-    try {
-      data = text ? JSON.parse(text) : {};
-    } catch {
-      data = undefined;
-    }
-    return { ok: res.ok, status: res.status, statusText: res.statusText, text, data };
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    throw new Error(redactSecrets(`HTTP ${opts.method} ${url} failed: ${msg}`, opts.extraSecrets));
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 async function uploadFrameViaSignedLink(
@@ -1894,7 +1879,182 @@ async function safeClickSelector(
   }
 }
 
-async function createIsolatedContextAndPage(params: {
+function isLoopbackHostname(hostname: string): boolean {
+  const h = hostname.toLowerCase();
+  return h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || h === '::1';
+}
+
+const REDIRECT_STATUS_CODES = new Set([301, 302, 303, 307, 308]);
+const MAX_HEADER_ROUTE_REDIRECTS = 5;
+
+/**
+ * Scope user `--header` values strictly to requests matching `targetUrl`'s exact http(s) origin
+ * via `context.route` using `route.fetch({ maxRedirects: 0 })` so Chromium NEVER carries
+ * CDP-overridden `--header` values across cross-origin 301/302/303/307/308 redirects
+ * (`img`, `iframe`, `fetch`, top-level `document`), while non-GET requests fall through to
+ * `installMutationShield` (E-047 S-317, F-80cc0f56fb).
+ */
+export async function installOriginScopedHeaders(
+  context: { route(pattern: string, handler: (route: any) => Promise<void> | void): Promise<void> },
+  targetUrl: string,
+  headers?: Record<string, string>,
+): Promise<void> {
+  if (!headers || Object.keys(headers).length === 0) return;
+  let targetOrigin: string | null = null;
+  let targetIsLoopback = false;
+  try {
+    const parsed = new URL(targetUrl);
+    if ((parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.origin !== 'null') {
+      targetOrigin = parsed.origin;
+      targetIsLoopback = isLoopbackHostname(parsed.hostname);
+    }
+  } catch {
+    return;
+  }
+  if (!targetOrigin) return;
+
+  const customLower = new Set(Object.keys(headers).map((k) => k.toLowerCase()));
+  const mergeCustomHeaders = (base: Record<string, string>): Record<string, string> => {
+    const merged: Record<string, string> = { ...base };
+    const lowerToKey = new Map<string, string>(Object.keys(merged).map((k) => [k.toLowerCase(), k]));
+    for (const [k, v] of Object.entries(headers)) {
+      const prev = lowerToKey.get(k.toLowerCase());
+      if (prev && prev !== k) delete merged[prev];
+      merged[k] = v;
+    }
+    return merged;
+  };
+  const stripCrossOriginHeaders = (base: Record<string, string>): Record<string, string> => {
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(base)) {
+      const lk = k.toLowerCase();
+      if (
+        customLower.has(lk) ||
+        lk === 'host' ||
+        lk === 'authorization' ||
+        lk === 'cookie' ||
+        lk === 'proxy-authorization'
+      ) {
+        continue;
+      }
+      out[k] = v;
+    }
+    return out;
+  };
+  const isMainFrameNavigation = (req: any): boolean => {
+    if (typeof req.isNavigationRequest !== 'function' || !req.isNavigationRequest()) return false;
+    try {
+      const frame = typeof req.frame === 'function' ? req.frame() : null;
+      return !frame || (typeof frame.parentFrame === 'function' && frame.parentFrame() === null);
+    } catch {
+      return true;
+    }
+  };
+
+  await context.route('**/*', async (route: any) => {
+    const req = route.request();
+    const method = String(req.method() || 'GET').toUpperCase();
+    // Non-GET/HEAD/OPTIONS requests ALWAYS fall through without header overrides to installMutationShield
+    // (which aborts mutations or handles allowReadPost with hop-scoped targetHeaders).
+    if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
+      await route.fallback();
+      return;
+    }
+
+    let reqParsed: URL | null = null;
+    try {
+      const p = new URL(req.url());
+      if ((p.protocol === 'http:' || p.protocol === 'https:') && p.origin !== 'null') {
+        reqParsed = p;
+      }
+    } catch {
+      reqParsed = null;
+    }
+    if (!reqParsed) {
+      await route.fallback();
+      return;
+    }
+
+    const baseHeaders: Record<string, string> = typeof req.headers === 'function' ? { ...req.headers() } : {};
+
+    if (reqParsed.origin === targetOrigin) {
+      if (typeof route.fetch !== 'function') {
+        await route.fallback({ headers: mergeCustomHeaders(baseHeaders) });
+        return;
+      }
+      try {
+        const merged = mergeCustomHeaders(baseHeaders);
+        const stripped = stripCrossOriginHeaders(baseHeaders);
+        let curUrl = req.url();
+        let curMethod = method;
+        let resp = await route.fetch({
+          url: curUrl,
+          method: curMethod,
+          headers: merged,
+          maxRedirects: 0,
+        });
+
+        for (let hop = 0; hop < MAX_HEADER_ROUTE_REDIRECTS && REDIRECT_STATUS_CODES.has(resp.status()); hop += 1) {
+          // For top-level document navigations, fulfilling the 3xx directly lets Chromium update
+          // window.location and issue a fresh request intercepted cleanly by context.route (no injected headers).
+          if (isMainFrameNavigation(req)) break;
+          const respHeaders = typeof resp.headers === 'function' ? resp.headers() : {};
+          const locKey = Object.keys(respHeaders).find((k) => k.toLowerCase() === 'location');
+          const loc = locKey ? respHeaders[locKey] : '';
+          if (!loc) break;
+          let nextParsed: URL;
+          try {
+            nextParsed = new URL(loc, curUrl);
+          } catch {
+            break;
+          }
+          curUrl = nextParsed.href;
+          if ((resp.status() === 301 || resp.status() === 302 || resp.status() === 303) && curMethod !== 'HEAD') {
+            curMethod = 'GET';
+          }
+          const sameOrigin =
+            (nextParsed.protocol === 'http:' || nextParsed.protocol === 'https:') &&
+            nextParsed.origin === targetOrigin;
+          resp = await route.fetch({
+            url: curUrl,
+            method: curMethod,
+            headers: sameOrigin ? merged : stripped,
+            maxRedirects: sameOrigin ? 0 : MAX_HEADER_ROUTE_REDIRECTS,
+          });
+          if (!sameOrigin) break;
+        }
+        await route.fulfill({ response: resp });
+        return;
+      } catch {
+        await route.abort();
+        return;
+      }
+    }
+
+    // When targetOrigin is loopback and fulfilled via route.fetch above, Chrome 149 treats the fulfilled
+    // document as unknown IP-space for Private Network Access; fetch sibling loopback safe GETs without
+    // any injected/auth headers so legitimate localhost cross-port subresources keep working cleanly.
+    if (targetIsLoopback && isLoopbackHostname(reqParsed.hostname) && typeof route.fetch === 'function') {
+      try {
+        const resp = await route.fetch({
+          url: req.url(),
+          method,
+          headers: stripCrossOriginHeaders(baseHeaders),
+          maxRedirects: MAX_HEADER_ROUTE_REDIRECTS,
+        });
+        await route.fulfill({ response: resp });
+        return;
+      } catch {
+        await route.abort();
+        return;
+      }
+    }
+
+    await route.fallback();
+  });
+}
+
+export async function createIsolatedContextAndPage(params: {
   browser: any;
   viewport: 'desktop' | 'mobile';
   targetUrl: string;
@@ -1915,7 +2075,6 @@ async function createIsolatedContextAndPage(params: {
     serviceWorkers: 'block',
     acceptDownloads: false,
     ...(params.storageStatePath ? { storageState: params.storageStatePath } : {}),
-    ...(params.headers && Object.keys(params.headers).length > 0 ? { extraHTTPHeaders: params.headers } : {}),
   };
   const context = await params.browser.newContext(ctxOpts);
   const page = await context.newPage();
@@ -1926,14 +2085,20 @@ async function createIsolatedContextAndPage(params: {
     await context.addInitScript(params.playClockSrc);
   }
 
-  // Install context-level non-GET Network Mutation Shield
+  // Install context-level non-GET Network Mutation Shield FIRST so it sits below the header
+  // route on Playwright's LIFO context.route stack. Pass targetHeaders for hop-0-only allowReadPost injection.
   const shield = await installMutationShield(page, {
     runnerKind: 'cli',
     allowReadPost: params.allowReadPost,
     pageUrl: params.targetUrl,
     action: 'abort',
     onBlocked: params.onBlocked,
+    targetHeaders: params.headers,
   });
+
+  // Register exact-origin --header injection AFTER installMutationShield using route.fetch(maxRedirects:0)
+  // for safe methods (zero cross-origin redirect header leakage) and route.fallback() for non-GETs.
+  await installOriginScopedHeaders(context, params.targetUrl, params.headers);
 
   // For Tier 2 cached-asset fresh page: register page.route ONLY for GET cache hits;
   // every non-GET and every cache miss calls route.fallback() -> reaches context-level mutation shield!
@@ -2058,9 +2223,13 @@ export async function runInteractiveSession(options: InteractiveRunnerOptions): 
   };
 
   try {
-    // 1. Launch Playwright Chromium reusing capture-local's launcher + Linux --no-sandbox fallback
+    // 1. Launch Playwright Chromium reusing capture-local's launcher (explicit --no-sandbox opt-in)
     const pw = resolvePlaywrightCore({ env, cwd });
-    const launched = await launchChromiumWithFallback(pw.chromium, { log: options.log });
+    const launched = await launchChromiumWithFallback(pw.chromium, {
+      allowNoSandbox: options.allowNoSandbox,
+      env,
+      log: options.log,
+    });
     browser = launched.browser;
     sandboxFallback = launched.sandbox_fallback;
     canvas = new BrowserCanvasHelper(browser);

@@ -10,9 +10,12 @@ import listing from './listing.json' with { type: 'json' };
 import { UserError } from './runtime.js';
 import { senderHeaders } from './sender.js';
 import {
+  DEFAULT_MCP_PROFILE,
   DEFAULT_MCP_VARIANT,
+  MCP_PROFILE_HEADER,
   MCP_RESOURCE_HEADER,
   MCP_VARIANT_HEADER,
+  type McpProfile,
   type McpResourcePath,
   type McpVariant,
 } from './variants.js';
@@ -74,14 +77,17 @@ export class ApiClient {
    * never values) so a refusal lands in the API's refused-call log. */
   readonly #forwardedFor: string | undefined;
   readonly #variant: McpVariant;
+  readonly #profile: McpProfile;
   readonly #resourcePath: McpResourcePath;
   readonly #extraHeaders: Record<string, string> | undefined;
 
   constructor(base: string, authorization: string | undefined, client?: string, tool?: string, args?: Record<string, unknown>,
               forwardedFor?: string, lightBase?: string, variant: McpVariant = DEFAULT_MCP_VARIANT,
-              resourcePath: McpResourcePath = '/mcp', extraHeaders?: Record<string, string>) {
+              resourcePath: McpResourcePath = '/mcp', extraHeaders?: Record<string, string>,
+              profile: McpProfile = DEFAULT_MCP_PROFILE) {
     this.#forwardedFor = forwardedFor;
     this.#variant = variant;
+    this.#profile = profile;
     this.#resourcePath = resourcePath;
     this.#extraHeaders = extraHeaders;
     this.base = base.replace(/\/+$/, '');
@@ -90,6 +96,10 @@ export class ApiClient {
     this.#client = client;
     this.#tool = tool;
     this.#shape = args ? Object.entries(argumentShape(args)).map(([k, t]) => `${k}:${t}`).join(',') : undefined;
+  }
+
+  get profile(): McpProfile {
+    return this.#profile;
   }
 
   async request(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown, query?: Record<string, unknown>): Promise<any> {
@@ -108,7 +118,9 @@ export class ApiClient {
     headers['x-heatshot-surface'] = 'mcp';            // the API names next calls by tool name for this caller
     // Non-v1 MCP variants forward `x-heatshot-mcp-variant` to the Python API; omitted on v1 so v1 traffic stays byte-identical.
     if (this.#variant !== DEFAULT_MCP_VARIANT) headers[MCP_VARIANT_HEADER] = this.#variant;
-    // Non-canonical MCP resource paths (`/mcp/v1`, `/mcp/v2`, `/mcp/core`) forward `x-heatshot-mcp-resource` so RFC 8707 aud binding holds on downstream calls too.
+    // Non-full MCP profiles forward `x-heatshot-mcp-profile` to the Python API; omitted on full so /mcp traffic stays byte-identical.
+    if (this.#profile !== DEFAULT_MCP_PROFILE) headers[MCP_PROFILE_HEADER] = this.#profile;
+    // Non-canonical MCP resource paths (`/mcp/v1`, `/mcp/v2`, `/mcp/core`, `/mcp/directory`) forward `x-heatshot-mcp-resource` so RFC 8707 aud binding holds on downstream calls too.
     if (this.#resourcePath !== '/mcp') headers[MCP_RESOURCE_HEADER] = this.#resourcePath;
     if (this.#tool) headers['x-heatshot-tool'] = this.#tool;
     if (this.#forwardedFor) {                       // the caller's address, for per-sender limits (signed: see server.ts)

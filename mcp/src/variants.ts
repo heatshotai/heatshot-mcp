@@ -14,7 +14,7 @@ export type McpVariant = (typeof MCP_VARIANTS)[number];
 export const DEFAULT_MCP_VARIANT: McpVariant = 'v1';
 export const MCP_VARIANT_HEADER = 'x-heatshot-mcp-variant';
 
-export const MCP_PROFILES = ['full', 'core'] as const;
+export const MCP_PROFILES = ['full', 'core', 'directory'] as const;
 export type McpProfile = (typeof MCP_PROFILES)[number];
 export const DEFAULT_MCP_PROFILE: McpProfile = 'full';
 export const MCP_PROFILE_HEADER = 'x-heatshot-mcp-profile';
@@ -22,7 +22,7 @@ export const MCP_PROFILE_HEADER = 'x-heatshot-mcp-profile';
 /** Internal MCP resource path header forwarded from this layer to Python API `/v1/whoami` (derived strictly from
  * request pathname; never trusted from external callers). */
 export const MCP_RESOURCE_HEADER = 'x-heatshot-mcp-resource';
-export const MCP_RESOURCE_PATHS = ['/mcp', '/mcp/v1', '/mcp/v2', '/mcp/core'] as const;
+export const MCP_RESOURCE_PATHS = ['/mcp', '/mcp/v1', '/mcp/v2', '/mcp/core', '/mcp/directory'] as const;
 export type McpResourcePath = (typeof MCP_RESOURCE_PATHS)[number];
 
 export function isMcpVariant(value: string): value is McpVariant {
@@ -173,6 +173,7 @@ export function resourcePathFromPathname(pathname: string, endpoint = '/mcp'): M
     if (sub === 'v1') return '/mcp/v1';
     if (sub === 'v2') return '/mcp/v2';
     if (sub === 'core') return '/mcp/core';
+    if (sub === 'directory') return '/mcp/directory';
   }
   return '/mcp';
 }
@@ -202,6 +203,9 @@ export function resolveHttpRoute(
     if (!v.ok) return { ok: false, status: 400, kind: 'variant', raw: v.raw };
     const p = resolveProfileParamAndHeader(url, headers, defaultProfile);
     if (!p.ok) return { ok: false, status: 400, kind: 'profile', raw: p.raw };
+    if (p.profile === 'directory' && v.variant !== 'v1') {
+      return { ok: false, status: 400, kind: 'variant', raw: v.variant };
+    }
     return { ok: true, variant: v.variant, profile: p.profile, resourcePath: '/mcp' };
   }
 
@@ -211,6 +215,9 @@ export function resolveHttpRoute(
     if (isMcpVariant(sub)) {
       const p = resolveProfileParamAndHeader(url, headers, defaultProfile);
       if (!p.ok) return { ok: false, status: 400, kind: 'profile', raw: p.raw };
+      if (p.profile === 'directory' && sub !== 'v1') {
+        return { ok: false, status: 400, kind: 'variant', raw: sub };
+      }
       const resourcePath: McpResourcePath = sub === 'v1' ? '/mcp/v1' : '/mcp/v2';
       return { ok: true, variant: sub, profile: p.profile, resourcePath };
     }
@@ -223,6 +230,19 @@ export function resolveHttpRoute(
         return { ok: false, status: 400, kind: 'profile', raw: p.profile };
       }
       return { ok: true, variant: v.variant, profile: 'core', resourcePath: '/mcp/core' };
+    }
+    if (sub === 'directory') {
+      // Pin variant strictly to v1 on /mcp/directory so v2's local-zip guidance can never activate.
+      const rawVar = headers.get(MCP_VARIANT_HEADER);
+      if (rawVar !== null && rawVar.trim() !== 'v1') {
+        return { ok: false, status: 400, kind: 'variant', raw: rawVar.trim() };
+      }
+      const p = resolveProfileParamAndHeader(url, headers, 'directory');
+      if (!p.ok) return { ok: false, status: 400, kind: 'profile', raw: p.raw };
+      if (p.profile !== 'directory') {
+        return { ok: false, status: 400, kind: 'profile', raw: p.profile };
+      }
+      return { ok: true, variant: 'v1', profile: 'directory', resourcePath: '/mcp/directory' };
     }
   }
 
@@ -278,6 +298,81 @@ export function applyParamOverrides(
   return out;
 }
 
+/**
+ * Remove named top-level properties (and their `required` entries) from a cloned `inputSchema`, matching Python's
+ * `service/mcp_lint.py:apply_drop_params`.
+ */
+export function applyDropParams(
+  schema: Record<string, unknown>,
+  dropParams: readonly string[]
+): Record<string, unknown> {
+  const out = structuredClone(schema);
+  const props = out.properties;
+  if (!props || typeof props !== 'object' || Array.isArray(props)) {
+    throw new Error('inputSchema has no properties object for drop_params');
+  }
+  const propMap = props as Record<string, unknown>;
+  for (const param of dropParams) {
+    if (!Object.prototype.hasOwnProperty.call(propMap, param)) {
+      throw new Error(`drop_params names property ${JSON.stringify(param)} not present in inputSchema.properties`);
+    }
+    delete propMap[param];
+    if (Array.isArray(out.required)) {
+      out.required = (out.required as unknown[]).filter((r) => r !== param);
+      if ((out.required as unknown[]).length === 0) delete out.required;
+    }
+  }
+  return out;
+}
+
+/**
+ * Apply/narrow `enum` constraints on named top-level properties of a cloned `inputSchema`, supporting both
+ * direct `{type: "string"}` schemas and nullable `anyOf: [{type: "string"}, {type: "null"}]`, matching Python's
+ * `service/mcp_lint.py:apply_param_enums`.
+ */
+export function applyParamEnums(
+  schema: Record<string, unknown>,
+  paramEnums: Record<string, readonly string[]>
+): Record<string, unknown> {
+  const out = structuredClone(schema);
+  const props = out.properties;
+  if (!props || typeof props !== 'object' || Array.isArray(props)) {
+    throw new Error('inputSchema has no properties object for param_enums');
+  }
+  const propMap = props as Record<string, unknown>;
+  for (const [param, rawValues] of Object.entries(paramEnums)) {
+    const target = propMap[param];
+    if (!target || typeof target !== 'object' || Array.isArray(target)) {
+      throw new Error(`param_enums names property ${JSON.stringify(param)} not present in inputSchema.properties`);
+    }
+    const values = [...rawValues];
+    if (!values.length) {
+      throw new Error(`param_enums[${JSON.stringify(param)}] must be a non-empty list of strings`);
+    }
+    const obj = target as Record<string, unknown>;
+    if (obj.type === 'string' || Object.prototype.hasOwnProperty.call(obj, 'enum')) {
+      obj.enum = values;
+    } else if (Array.isArray(obj.anyOf)) {
+      let matched = 0;
+      for (const branch of obj.anyOf) {
+        if (branch && typeof branch === 'object' && !Array.isArray(branch)) {
+          const b = branch as Record<string, unknown>;
+          if (b.type === 'string' || Object.prototype.hasOwnProperty.call(b, 'enum')) {
+            b.enum = values;
+            matched += 1;
+          }
+        }
+      }
+      if (matched === 0) {
+        throw new Error(`param_enums[${JSON.stringify(param)}] anyOf has no string branch`);
+      }
+    } else {
+      throw new Error(`param_enums[${JSON.stringify(param)}] is neither a string property nor a nullable string anyOf`);
+    }
+  }
+  return out;
+}
+
 export type VariantOverlay = {
   instructions?: string;
   descriptions?: Record<string, string>;
@@ -287,6 +382,8 @@ export type VariantOverlay = {
 
 export type ProfileOverlay = VariantOverlay & {
   tools?: string[];
+  drop_params?: Record<string, string[]>;
+  param_enums?: Record<string, Record<string, string[]>>;
 };
 
 export type ResolvedVariantListing = {
@@ -341,6 +438,8 @@ export function resolveVariantListing(
 
   const byName = new Map<string, any>(resolved.tools.map((t) => [t.name, t]));
   const descriptions = prof.descriptions ?? {};
+  const dropParams = prof.drop_params ?? {};
+  const paramEnums = prof.param_enums ?? {};
   const params = prof.params ?? {};
   const allowed = new Set<string>();
   const coreTools: any[] = [];
@@ -350,16 +449,22 @@ export function resolveVariantListing(
     if (allowed.has(name)) continue;
     allowed.add(name);
     const hasDesc = Object.prototype.hasOwnProperty.call(descriptions, name);
+    const hasDrop = Object.prototype.hasOwnProperty.call(dropParams, name);
+    const hasEnums = Object.prototype.hasOwnProperty.call(paramEnums, name);
     const hasParams = Object.prototype.hasOwnProperty.call(params, name);
-    coreTools.push(
-      hasDesc || hasParams
-        ? {
-            ...def,
-            ...(hasDesc ? { description: descriptions[name] } : {}),
-            ...(hasParams ? { inputSchema: applyParamOverrides(def.inputSchema ?? {}, params[name]) } : {}),
-          }
-        : def
-    );
+    if (!hasDesc && !hasDrop && !hasEnums && !hasParams) {
+      coreTools.push(def);
+      continue;
+    }
+    let nextSchema = (def.inputSchema ?? {}) as Record<string, unknown>;
+    if (hasDrop) nextSchema = applyDropParams(nextSchema, dropParams[name]);
+    if (hasEnums) nextSchema = applyParamEnums(nextSchema, paramEnums[name]);
+    if (hasParams) nextSchema = applyParamOverrides(nextSchema, params[name]);
+    coreTools.push({
+      ...def,
+      ...(hasDesc ? { description: descriptions[name] } : {}),
+      ...(hasDrop || hasEnums || hasParams ? { inputSchema: nextSchema } : {}),
+    });
   }
 
   const scopedNext: Record<string, NextRule[]> = {};

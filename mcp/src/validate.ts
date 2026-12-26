@@ -28,31 +28,49 @@ const DEPTH = 10;                                         // deeper than any too
 const REPEAT_USELESS = 'Repeating this call unchanged will not help.';
 const INLINE_FILE =
   'Images travel by address or upload, never as base64 in a call: a file on this machine goes through open_upload (then its upload_id), a file attached in a chat app through import_file.';
+const INLINE_FILE_DIRECTORY =
+  'Images travel by address or upload, never as base64 in a call: upload a file via open_upload (then pass its upload_id), or use import_file for a chat attachment.';
 
 const WEB_PAGE_HINT =
   'A live public web page goes to analyze_url (its screens one at a time) or simulate_visit (the whole visit: scrolling, reading and where people look over time); image_url takes the address of a PNG, JPEG, WebP or PDF.';
 const LOCAL_FILE_HINT =
   'This server cannot read files on your machine: open_upload returns the command that sends the file and the upload_id to pass instead.';
+const LOCAL_FILE_HINT_DIRECTORY =
+  'This server cannot read local file paths: call open_upload with file_name (or inline_image_b64) to get an upload_id, or use import_file for a chat attachment.';
 const PRIVATE_PAGE_HINT =
   'A page on localhost or a private network cannot be reached from here: screenshot it where it runs, send the screenshot with open_upload, then analyze_image with its upload_id.';
+const PRIVATE_PAGE_HINT_DIRECTORY =
+  'A page on localhost or a private network cannot be reached directly: take a screenshot, upload it via open_upload or import_file, then call analyze_image with its upload_id.';
 const LOCAL_VISIT_HINT =
   'A page on localhost, in a local folder or behind a sign-in is walked on your machine: open_upload with file_type zip returns the one command that captures it and sends the bundle, then simulate_visit with local_survey_upload_id.';
+const LOCAL_VISIT_HINT_DIRECTORY =
+  'A page on localhost or a private network cannot be reached directly: upload a screenshot via open_upload or import_file and call analyze_image with its upload_id, or pass a public URL to simulate_visit.';
 const VIDEO_HINT =
   'A video is analysed by analyze_video: its public address as video_url, or a file on this machine sent through open_upload (file_type mp4 or webm) and its upload_id; a still frame goes here as an image, a recorded visit to a page through open_upload to analyze_session.';
+const VIDEO_HINT_DIRECTORY =
+  'A video is analysed by analyze_video using a public video_url or an upload_id from open_upload (file_type mp4 or webm); a still frame goes to analyze_image.';
 const LOCAL_VIDEO_HINT =
   'This server cannot read files on your machine or reach a private network: open_upload returns the command that sends the video (mp4 or webm; a .mov or .m4v goes as file_type mp4) and the upload_id to pass instead.';
+const LOCAL_VIDEO_HINT_DIRECTORY =
+  'This server cannot read local file paths or reach a private network: call open_upload (file_type mp4 or webm) and upload the video via page_url or upload_url, then pass its upload_id to analyze_video.';
 
 /** open_upload's call for a video file on this machine: mp4 and webm as they are, a QuickTime .mov / .m4v as file_type
  * mp4 (the upload link takes mp4 and webm); undefined for a format no upload takes (avi, mkv). service/mcp_args.py
  * _video_upload. */
-function videoUpload(path: string): [string, Record<string, unknown>] | undefined {
+function videoUpload(path: string, profile?: string): [string, Record<string, unknown>] | undefined {
   const m = /\.(mp4|mov|webm|m4v|avi|mkv)$/i.exec(path.split(/[?#]/)[0]);
   const e = m ? m[1].toLowerCase() : '';
   if (e === 'avi' || e === 'mkv') return undefined;
+  if (profile === 'directory') {
+    const ft = e === 'webm' ? 'webm' : 'mp4';
+    return ['open_upload', { file_name: `<the video>.${ft}`, file_type: ft }];
+  }
   return ['open_upload', { file_path: path, ...(e === 'mov' || e === 'm4v' ? { file_type: 'mp4' } : {}) }];
 }
 const INLINE_UPLOAD_HINT =
   'Use inline_image_b64 alone (optional PNG, JPEG or WebP file_type/file_name, <= 1.5 MB) only inside a network-disabled sandbox; otherwise call open_upload without inline_image_b64 for a signed upload link.';
+const INLINE_UPLOAD_HINT_DIRECTORY =
+  'Use inline_image_b64 alone (optional PNG, JPEG or WebP file_type/file_name, <= 1.5 MB), or call open_upload without inline_image_b64 for a signed upload link.';
 const INLINE_IMAGE_TYPES = new Set(['png', 'jpeg', 'jpg', 'webp', 'image/png', 'image/jpeg', 'image/webp']);
 const VIDEO_EXT = /\.(mp4|mov|webm|m4v|avi|mkv)$/i;
 const LOCAL_PATH = /^(\/|\.\/|\.\.\/|~[/\\]|file:|[A-Za-z]:[\\/]|\\\\)/i;
@@ -67,7 +85,10 @@ const REDACTED = '<redacted>';
 const BASE64_ARG = /^(inline_image_b64|image_b64|attention_png_b64)$/i;
 const BASE64_REDACTED = '<base64>';
 // checks a schema cannot word, run before it, per tool (service/mcp_args.py PRE_CHECKS)
-const PRE_CHECKS: Record<string, (args: unknown) => string | undefined> = { analyze_session: sessionRefusal, analyze_video: videoRefusal };
+const PRE_CHECKS: Record<string, (args: unknown, profile?: string) => string | undefined> = {
+  analyze_session: sessionRefusal,
+  analyze_video: videoRefusal,
+};
 // the Fix line when a tool's example call would itself be refused by its pre-check (service/mcp_args.py EXAMPLE_FIX)
 const EXAMPLE_FIX: Record<string, (args: unknown, example: Record<string, unknown>) => string | undefined> = { analyze_session: exampleFix };
 
@@ -313,59 +334,77 @@ function taught(tool: string, what: string, fix: [string, Record<string, unknown
 
 /** The refusal of arguments the schema takes but no call can use, with the tool that takes that input; undefined when
  * there is none (service/mcp_args.py teaching says the same). */
-export function teaching(tool: string, args: unknown): string | undefined {
+export function teaching(tool: string, args: unknown, profile?: string): string | undefined {
   if (!args || typeof args !== 'object' || Array.isArray(args)) return undefined;
   const a = args as Record<string, unknown>;
+  const isDir = profile === 'directory';
   if (tool === 'analyze_image' && typeof a.image_url === 'string') {
     const v = a.image_url.trim();
     if (VIDEO_EXT.test(noQuery(v))) {
-      const fix: [string, Record<string, unknown>] | undefined = LOCAL_PATH.test(v) ? videoUpload(v)
+      const fix: [string, Record<string, unknown>] | undefined = LOCAL_PATH.test(v) ? videoUpload(v, profile)
         : WEB.test(v) ? ['analyze_video', { video_url: redact(v) }] : undefined;
-      return taught(tool, 'image_url is a video, which analyze_video reads', fix, VIDEO_HINT);
+      return taught(tool, 'image_url is a video, which analyze_video reads', fix, isDir ? VIDEO_HINT_DIRECTORY : VIDEO_HINT);
     }
-    if (LOCAL_PATH.test(v))
+    if (LOCAL_PATH.test(v)) {
+      if (isDir) {
+        return taught(tool, 'image_url is a local path, which this server cannot read', ['open_upload', { file_name: '<your image>.png' }], LOCAL_FILE_HINT_DIRECTORY);
+      }
       return taught(tool, 'image_url is a path on your machine, which this server cannot read', ['open_upload', { file_path: v }], LOCAL_FILE_HINT);
+    }
     if (WEB.test(v) && PAGE_PATH.test(urlParts(v)[1]))
       return taught(tool, 'image_url is the address of a web page, not of an image or PDF', ['analyze_url', { url: redact(v) }], WEB_PAGE_HINT);
   }
   if (tool === 'analyze_video' && typeof a.video_url === 'string') {
     const v = a.video_url.trim();
-    if (LOCAL_PATH.test(v))
-      return taught(tool, 'video_url is a path on your machine, which this server cannot read', videoUpload(v), LOCAL_VIDEO_HINT);
+    if (LOCAL_PATH.test(v)) {
+      const what = isDir ? 'video_url is a local path, which this server cannot read' : 'video_url is a path on your machine, which this server cannot read';
+      return taught(tool, what, videoUpload(v, profile), isDir ? LOCAL_VIDEO_HINT_DIRECTORY : LOCAL_VIDEO_HINT);
+    }
     if (WEB.test(v) && PRIVATE_HOST.test(urlParts(v)[0]))
-      return taught(tool, 'video_url is on localhost or a private network, which cannot be reached from here', ['open_upload', { file_name: '<the video>.mp4' }], LOCAL_VIDEO_HINT);
+      return taught(tool, 'video_url is on localhost or a private network, which cannot be reached from here', ['open_upload', { file_name: '<the video>.mp4' }], isDir ? LOCAL_VIDEO_HINT_DIRECTORY : LOCAL_VIDEO_HINT);
   }
   if (tool === 'analyze_url' && typeof a.url === 'string') {
     const v = a.url.trim();
-    if (LOCAL_PATH.test(v))
-      return taught(tool, 'url is a path on your machine, which this server cannot read', ['open_upload', { file_name: '<a screenshot of the page>.png' }], PRIVATE_PAGE_HINT);
+    if (LOCAL_PATH.test(v)) {
+      const what = isDir ? 'url is a local path, which this server cannot read' : 'url is a path on your machine, which this server cannot read';
+      return taught(tool, what, ['open_upload', { file_name: '<a screenshot of the page>.png' }], isDir ? PRIVATE_PAGE_HINT_DIRECTORY : PRIVATE_PAGE_HINT);
+    }
     if (WEB.test(v) && PRIVATE_HOST.test(urlParts(v)[0]))
-      return taught(tool, 'url is on localhost or a private network, which cannot be reached from here', ['open_upload', { file_name: '<a screenshot of the page>.png' }], PRIVATE_PAGE_HINT);
+      return taught(tool, 'url is on localhost or a private network, which cannot be reached from here', ['open_upload', { file_name: '<a screenshot of the page>.png' }], isDir ? PRIVATE_PAGE_HINT_DIRECTORY : PRIVATE_PAGE_HINT);
   }
   if (tool === 'simulate_visit' && typeof a.url === 'string') {
     const v = a.url.trim();
-    if (LOCAL_PATH.test(v))
+    if (LOCAL_PATH.test(v)) {
+      if (isDir) {
+        return taught(tool, 'url is a local path, which this server cannot read', ['open_upload', { file_name: '<a screenshot of the page>.png' }], LOCAL_VISIT_HINT_DIRECTORY);
+      }
       return taught(tool, 'url is a path on your machine, which this server cannot read', ['open_upload', { file_type: 'zip' }], LOCAL_VISIT_HINT);
-    if (WEB.test(v) && PRIVATE_HOST.test(urlParts(v)[0]))
+    }
+    if (WEB.test(v) && PRIVATE_HOST.test(urlParts(v)[0])) {
+      if (isDir) {
+        return taught(tool, 'url is on localhost or a private network, which cannot be reached from here', ['open_upload', { file_name: '<a screenshot of the page>.png' }], LOCAL_VISIT_HINT_DIRECTORY);
+      }
       return taught(tool, 'url is on localhost or a private network, which cannot be reached from here', ['open_upload', { file_type: 'zip' }], LOCAL_VISIT_HINT);
+    }
   }
   if (tool === 'open_upload' && a.inline_image_b64 !== undefined && a.inline_image_b64 !== null) {
+    const inlineHint = isDir ? INLINE_UPLOAD_HINT_DIRECTORY : INLINE_UPLOAD_HINT;
     if ((a.file_path !== undefined && a.file_path !== null) || (a.size_bytes !== undefined && a.size_bytes !== null)) {
       return taught(
         tool,
-        'inline_image_b64 cannot be combined with file_path or size_bytes',
+        isDir ? 'inline_image_b64 cannot be combined with size_bytes' : 'inline_image_b64 cannot be combined with file_path or size_bytes',
         ['open_upload', { inline_image_b64: BASE64_REDACTED }],
-        INLINE_UPLOAD_HINT
+        inlineHint
       );
     }
     if (typeof a.file_type === 'string' && a.file_type.trim() && !INLINE_IMAGE_TYPES.has(a.file_type.trim().toLowerCase())) {
       const ft = a.file_type.trim();
-      return taught(tool, `inline_image_b64 takes PNG, JPEG or WebP only, not ${ft}`, ['open_upload', { file_type: ft }], INLINE_UPLOAD_HINT);
+      return taught(tool, `inline_image_b64 takes PNG, JPEG or WebP only, not ${ft}`, ['open_upload', { file_type: ft }], inlineHint);
     }
     if (typeof a.file_name === 'string' && a.file_name.includes('.')) {
       const ext = a.file_name.slice(a.file_name.lastIndexOf('.') + 1).trim().toLowerCase();
       if (ext && !['png', 'jpg', 'jpeg', 'webp'].includes(ext)) {
-        return taught(tool, `inline_image_b64 takes PNG, JPEG or WebP only, not .${ext}`, ['open_upload', { file_name: a.file_name }], INLINE_UPLOAD_HINT);
+        return taught(tool, `inline_image_b64 takes PNG, JPEG or WebP only, not .${ext}`, ['open_upload', { file_name: a.file_name }], inlineHint);
       }
     }
   }
@@ -380,12 +419,12 @@ function pageAsUrl(tool: string, args: unknown, found: Found): boolean {
 }
 
 /** The refusal text of invalid arguments, or undefined. */
-export function refusal(tool: string, schema: any, args: unknown, aliases: Record<string, string> = {}): string | undefined {
+export function refusal(tool: string, schema: any, args: unknown, aliases: Record<string, string> = {}, profile?: string): string | undefined {
   const pre = PRE_CHECKS[tool];
-  const early = pre?.(args);
+  const early = pre?.(args, profile);
   if (early) return early;
   const found = find(schema, args);
-  if (!found.list.length) return teaching(tool, args);
+  if (!found.list.length) return teaching(tool, args, profile);
   const lines = [`bad_arguments: ${tool}: ${named(found)}.`];
   if (pageAsUrl(tool, args, found)) {
     lines.push(`Fix: analyze_url ${pyJson({ url: redact((args as Record<string, unknown>).url) })}`);   // the tool that takes it
@@ -396,7 +435,9 @@ export function refusal(tool: string, schema: any, args: unknown, aliases: Recor
     if (fix) lines.push(fix);
     else if (call.length <= MAX_EXAMPLE) lines.push(`Fix: ${tool} ${call}${notes.length ? ` (${notes.join('; ')})` : ''}`);
   }
-  if (found.list.some(([p]) => p === 'image_b64' || p.endsWith('.image_b64'))) lines.push(INLINE_FILE);
+  if (found.list.some(([p]) => p === 'image_b64' || p.endsWith('.image_b64'))) {
+    lines.push(profile === 'directory' ? INLINE_FILE_DIRECTORY : INLINE_FILE);
+  }
   if (tool === 'analyze_image' && found.list.some(([p]) => p === 'url')) lines.push(WEB_PAGE_HINT);   // a page's address as `url`
   lines.push(REPEAT_USELESS);
   return lines.join('\n');

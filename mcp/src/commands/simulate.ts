@@ -314,6 +314,7 @@ async function runInteractiveSimulate(
 
   const allowReadPost = Boolean(parsed.booleans['allow-read-post']);
   const allowDangerousSelectors = Boolean(parsed.booleans['allow-dangerous-selectors']);
+  const allowNoSandbox = Boolean(parsed.booleans['no-sandbox']);
   const goal = lastOption(parsed, 'goal');
   const persona = lastOption(parsed, 'persona');
 
@@ -411,6 +412,7 @@ async function runInteractiveSimulate(
       maskSelectors,
       allowReadPost,
       allowDangerousSelectors,
+      allowNoSandbox,
       dwellProbe: !parsed.booleans['no-dwell-probe'],
       usePlayClock: !parsed.booleans['no-play-clock'],
       extraSecrets,
@@ -464,7 +466,7 @@ export const simulateCommand: CliCommand = {
   summary:
     'Run a simulated human visit via POST /v1/simulate/visit (or --interactive heatshot-runner/1 state-graph exploration)',
   usage:
-    'heatshot simulate [<url>] [--url <url>] [--interactive [--branches "<csv>"] [--explore none|safe_controls] [--max-states 12] [--max-depth 2] [--max-explore-wall-s 60] [--storage-state <file>] [--header "Name: Value"] [--mask "<sel>"] [--allow-read-post] [--allow-dangerous-selectors]] [--survey-id <id>] [--local-survey-upload-id <id>] [--viewports desktop,mobile] [--survey-mode dynamic|static] [--preset <name>] [--goal <text>] [--wait] [--dry-run] [--json]',
+    'heatshot simulate [<url>] [--url <url>] [--interactive [--branches "<csv>"] [--explore none|safe_controls] [--max-states 12] [--max-depth 2] [--max-explore-wall-s 60] [--storage-state <file>] [--header "Name: Value"] [--mask "<sel>"] [--allow-read-post] [--allow-dangerous-selectors] [--no-sandbox]] [--survey-id <id>] [--local-survey-upload-id <id>] [--viewports desktop,mobile] [--survey-mode dynamic|static] [--preset <name>] [--goal <text>] [--wait] [--dry-run] [--json]',
   async run(ctx: CliCommandContext): Promise<number> {
     const parsed = parseArgs(ctx.args, VALUE_FLAGS);
     if (ctx.flags.help || parsed.booleans.help) {

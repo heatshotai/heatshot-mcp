@@ -9,6 +9,8 @@ RUN pnpm install --ignore-workspace --frozen-lockfile
 
 COPY mcp/tsconfig.json ./
 COPY mcp/src ./src
+COPY mcp/scripts/bundle-helpers.mjs ./scripts/bundle-helpers.mjs
+COPY mcp/assets ./assets
 RUN pnpm run build && pnpm prune --prod --ignore-workspace
 
 FROM node:22-alpine AS runner

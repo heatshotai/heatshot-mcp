@@ -1,6 +1,6 @@
 {
   "name": "@heatshotai/mcp",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": false,
   "mcpName": "ai.heatshot/mcp",
   "description": "AI UX testing and design benchmarking: 20 MCP tools for simulated visits, attention heatmaps, static-ad audits, and video hooks.",
@@ -53,7 +53,7 @@
     "server.json"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node scripts/bundle-helpers.mjs",
     "test": "npm run build && node --test --test-concurrency=1 tests/*.test.mjs",
     "start": "node dist/cli.js"
   },

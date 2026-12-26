@@ -36,6 +36,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { isChatGptClient } from './client.js';
 import type { McpPrompt } from './prompts.js';
 import { refusal } from './validate.js';
+import type { McpProfile } from './variants.js';
 
 type JsonObject = Record<string, unknown>;
 
@@ -109,6 +110,8 @@ export interface RuntimeOptions<Auth> {
   /** The prompts offered (`prompts/list`, `prompts/get`; mcp/src/prompts.ts). None: no prompts capability is declared
    * and no prompt handler registered, so the handshake is as it was. */
   prompts?: McpPrompt[];
+  /** MCP profile active for this runtime (`full`, `core`, or `directory`), used for profile-clean argument refusals. */
+  profile?: McpProfile;
 }
 
 /** JSON-RPC's invalid params, the code `prompts/get` answers an unknown prompt or a missing argument with. */
@@ -331,7 +334,7 @@ export class McpRuntime<Auth> {
         } as never;
       }
       const args = request.params.arguments ?? {};
-      const refused = refusal(name, tool.inputSchema, args, this.#options.aliases ?? {});
+      const refused = refusal(name, tool.inputSchema, args, this.#options.aliases ?? {}, this.#options.profile);
       if (refused) {
         this.#options.onRefused?.(name, 'bad_arguments', args, session, clientVersion?.name);
         return { content: [{ type: 'text', text: refused }], isError: true } as never;
